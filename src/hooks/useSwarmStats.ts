@@ -37,7 +37,7 @@ export function useSwarmStats(infoHash: string | undefined, enabled: boolean) {
     }
 
     // Connect to SSE stream
-    const sse = new EventSource(`http://localhost:8080/api/v1/torrent/stats/${infoHash}`);
+    const sse = new EventSource(`/api/v1/torrent/stats/${infoHash}`);
     
     sse.onmessage = (event) => {
       try {

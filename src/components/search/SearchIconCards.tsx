@@ -135,9 +135,9 @@ export const SEARCH_ICON_CATEGORIES: SearchCategoryCard[] = [
     query: 'Drama',
     tagline: 'Deep storytelling, romance & emotion',
     icon: Heart,
-    accentColor: 'text-red-400',
-    gradient: 'from-red-500/20 via-rose-500/10 to-transparent',
-    borderHover: 'hover:border-red-500/50 hover:shadow-[0_0_30px_rgba(239,68,68,0.25)]'
+    accentColor: 'text-pink-400',
+    gradient: 'from-pink-500/20 via-purple-500/10 to-transparent',
+    borderHover: 'hover:border-pink-500/50 hover:shadow-[0_0_30px_rgba(236,72,153,0.25)]'
   },
   {
     id: 'music',

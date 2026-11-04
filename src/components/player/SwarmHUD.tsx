@@ -31,7 +31,7 @@ export default function SwarmHUD({ stats, visible }: SwarmHUDProps) {
           </div>
           <div>
             <span className="text-white/50 block">Seed / Leech</span>
-            <span className="font-semibold text-green-400">{stats?.seeders || 0}</span> / <span className="font-semibold text-red-400">{stats?.leechers || 0}</span>
+            <span className="font-semibold text-green-400">{stats?.seeders || 0}</span> / <span className="font-semibold text-neutral-400">{stats?.leechers || 0}</span>
           </div>
         </div>
 

@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({
 
 describe('FloatingNavDock Component', () => {
   beforeEach(() => {
-    // @ts-ignore`n    featureFlags.newBottomNav = false;
+    (featureFlags as any).newBottomNav = false;
   });
 
   it('renders old bottom nav when flag is OFF', () => {
@@ -20,7 +20,7 @@ describe('FloatingNavDock Component', () => {
   });
 
   it('renders exactly five new items and no Admin when flag is ON', () => {
-    // @ts-ignore`n    featureFlags.newBottomNav = true;
+    (featureFlags as any).newBottomNav = true;
     render(<FloatingNavDock />);
     expect(document.querySelector('.tabler-icon-home')).toBeTruthy();
     expect(document.querySelector('.tabler-icon-search')).toBeTruthy();
@@ -31,6 +31,3 @@ describe('FloatingNavDock Component', () => {
     expect(screen.queryByText('Admin')).toBeNull();
   });
 });
-
-
-

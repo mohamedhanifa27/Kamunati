@@ -17,6 +17,8 @@ import { ChapterMarkers } from './chapters/ChapterList';
 import { 
   isSingleFileSeries, 
   resolveSeriesEpisodesInSingleFile, 
+  resolveSeriesEpisodesFromFiles,
+  isVideoFile, 
   getCurrentEpisodeAtTime, 
   getEpisodePlaybackMetrics,
   ResolvedEpisode 
@@ -39,53 +41,69 @@ function canPlayHevc(): boolean {
   }
 }
 
-function pickBestInitialTorrent(torrentList: any[]): any | null {
+export function getSuitabilityScore(t: any): number {
+  if (!t) return 0;
+  let score = 0;
+  const seeders = t.seeders || 0;
+  if (seeders >= 20) score += 10;
+  else if (seeders >= 5) score += 6;
+  else if (seeders > 0) score += 3;
+
+  const title = (t.title || '').toLowerCase();
+  const container = (t.container || '').toLowerCase();
+  const isMp4 = container === 'mp4' || title.endsWith('.mp4');
+  if (isMp4) score += 4; // Native browser direct playback (no transcoding required)
+
+  const sizeGb = t.sizeInBytes ? Number(t.sizeInBytes) / 1e9 : 3.0;
+  if (sizeGb <= 3.5) score += 3;
+  else if (sizeGb <= 5.5) score += 1;
+
+  const res = (t.resolution || '').toLowerCase();
+  if (res.includes('1080') || res.includes('720')) score += 2;
+
+  return score;
+}
+
+export function pickBestInitialTorrent(torrentList: any[]): any | null {
   if (!torrentList || torrentList.length === 0) return null;
   if (torrentList.length === 1) return torrentList[0];
+
+  // 1. Prioritize healthy swarms with confirmed active seeders
+  const seeded = torrentList.filter(t => (t.seeders || 0) > 0);
+  const pool = seeded.length > 0 ? seeded : torrentList;
 
   try {
     const savedPref = localStorage.getItem('kamunati_pref_resolution')?.toLowerCase();
     if (savedPref) {
-      const match = torrentList.find(t => (t.resolution || '').toLowerCase().includes(savedPref));
+      const match = pool.find(t => (t.resolution || '').toLowerCase().includes(savedPref));
       if (match) return match;
     }
   } catch {}
 
-  // Recommended for smooth streaming on average broadband (~5.77 Mbps):
-  // 1. Prefer 720p or compact 1080p release with modest size (<= 3.5 GB)
-  const smoothRelease = torrentList.find(t => {
-    const res = (t.resolution || '').toLowerCase();
-    const sizeGb = t.sizeInBytes ? Number(t.sizeInBytes) / 1e9 : 2.5;
-    return (res.includes('720') || res.includes('1080')) && sizeGb <= 3.5;
+  // 2. Rank candidates by streaming suitability score + seeders count
+  const sorted = [...pool].sort((a, b) => {
+    const scoreA = getSuitabilityScore(a);
+    const scoreB = getSuitabilityScore(b);
+    if (scoreA !== scoreB) return scoreB - scoreA;
+    return (b.seeders || 0) - (a.seeders || 0);
   });
-  if (smoothRelease) return smoothRelease;
 
-  // 2. Prefer any 720p
-  const best720 = torrentList.find(t => {
-    const res = (t.resolution || '').toLowerCase();
-    return res.includes('720') || res.includes('hd');
-  });
-  if (best720) return best720;
-
-  // 3. Modest size <= 4 GB
-  const modestSize = torrentList.find(t => {
-    const sizeGb = t.sizeInBytes ? Number(t.sizeInBytes) / 1e9 : 10;
-    return sizeGb <= 4.0;
-  });
-  if (modestSize) return modestSize;
-
-  return torrentList[0];
+  return sorted[0] || pool[0];
 }
 
 // [RECTIFICATION:MEDIA_PLAYBACK_TILL_END_AND_MULTI_FILE]
 // Build stream URL respecting optional target fileIndex within multi-file torrents
-function getStreamUrl(torrent: any, fileIndex?: number) {
+function getStreamUrl(torrent: any, fileIndex?: number, knownFileName?: string) {
   if (!torrent) return '';
   const title = (torrent.title || '').toLowerCase();
   const codec = (torrent.codec || '').toLowerCase();
   const container = (torrent.container || '').toLowerCase();
   const isHevc = title.includes('hevc') || title.includes('x265') || title.includes('h.265') || title.includes('h265') || codec.includes('hevc');
-  const isMp4 = (container === 'mp4' || title.endsWith('.mp4')) && !isHevc;
+  let isMp4 = (container === 'mp4' || title.endsWith('.mp4')) && !isHevc;
+  if (!isMp4 && knownFileName) {
+    const fn = knownFileName.toLowerCase();
+    isMp4 = fn.endsWith('.mp4') && !fn.includes('hevc') && !fn.includes('x265') && !fn.includes('h.265');
+  }
   const fIdx = fileIndex !== undefined ? fileIndex : (torrent.fileIndex || 0);
   if (isMp4) {
     return `/api/v1/stream/${torrent.infoHash}?fileIndex=${fIdx}`;
@@ -105,7 +123,8 @@ export default function VideoPlayer({
   onToggleTheater,
   isTheater = false,
   playerRef,
-  onActiveTorrentChange
+  onActiveTorrentChange,
+  initialTorrentFiles
 }: any) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const ppRef = useRef<HTMLDivElement>(null);
@@ -188,7 +207,13 @@ export default function VideoPlayer({
   // [RECTIFICATION:MEDIA_PLAYBACK_TILL_END_AND_MULTI_FILE]
   // Multi-file state and playback end detection
   const [activeFileIndex, setActiveFileIndex] = useState<number>(defaultTorrent?.fileIndex || 0);
-  const [torrentFiles, setTorrentFiles] = useState<any[]>([]);
+  const [torrentFiles, setTorrentFiles] = useState<any[]>(initialTorrentFiles || []);
+
+  useEffect(() => {
+    if (Array.isArray(initialTorrentFiles) && initialTorrentFiles.length > 0) {
+      setTorrentFiles(initialTorrentFiles);
+    }
+  }, [initialTorrentFiles]);
   const [isEnded, setIsEnded] = useState(false);
   const [osdMessage, setOsdMessage] = useState<string | null>(null);
   const osdTimerRef = useRef<any>(null);
@@ -205,6 +230,7 @@ export default function VideoPlayer({
   const [torrents, setTorrents] = useState(initialTorrents);
   const [title, setTitle] = useState(initialTitle);
   const [activeEpisodeId, setActiveEpisodeId] = useState<string | null>(media?.type === 'SERIES' && media.seasons?.[0]?.episodes?.[0] ? media.seasons[0].episodes[0].id : null);
+
 
 
   
@@ -228,8 +254,9 @@ export default function VideoPlayer({
   const subFileInputRef = useRef<HTMLInputElement>(null);
 
   const curTorrent = (torrents || []).find((t: any) => t.infoHash === activeHash);
+  const swarmStatsRef = useRef<{ peers: number; speed: number; downloaded: number } | null>(null);
 
-  // Poll download speed from engine stats route
+  // Poll download speed and swarm activity from engine stats route
   useEffect(() => {
     if (!activeHash) return;
     const interval = setInterval(async () => {
@@ -237,6 +264,10 @@ export default function VideoPlayer({
         const res = await fetch(`/api/v1/stream/${activeHash}/stats`);
         if (res.ok) {
           const data = await res.json();
+          const peers = data.peers || 0;
+          const speed = data.downloadSpeed || 0;
+          const downloaded = data.downloaded || 0;
+          swarmStatsRef.current = { peers, speed, downloaded };
           if (typeof data.downloadSpeed === 'number') {
             setState(s => ({ ...s, speed: data.downloadSpeed }));
           }
@@ -392,10 +423,23 @@ export default function VideoPlayer({
       .then(data => {
         if (!isMounted || !data || !Array.isArray(data.files)) return;
         setTorrentFiles(data.files);
+
+        // If currently using /play remuxer but the file is directly playable MP4 (not HEVC),
+        // seamlessly switch to direct streaming for faster zero-transcoding playback
+        const fIdx = activeFileIndex !== undefined ? activeFileIndex : (curTorrent?.fileIndex || 0);
+        const targetFile = data.files[fIdx] || data.files[0];
+        if (targetFile && targetFile.name) {
+          const lower = targetFile.name.toLowerCase();
+          const isDirectMp4 = lower.endsWith('.mp4') && !lower.includes('hevc') && !lower.includes('x265') && !lower.includes('h.265');
+          if (isDirectMp4 && activeSrc.includes('/play') && !activeSrc.includes('transcode=1')) {
+            const directUrl = `/api/v1/stream/${activeHash}?fileIndex=${fIdx}`;
+            setActiveSrc(directUrl);
+          }
+        }
       })
       .catch(() => {});
     return () => { isMounted = false; };
-  }, [activeHash]);
+  }, [activeHash, activeFileIndex, curTorrent, activeSrc]);
 
   const wake = useCallback(() => {
     if (ppRef.current) ppRef.current.classList.remove('idle');
@@ -441,7 +485,19 @@ export default function VideoPlayer({
   }, [media]);
 
   const resolvedEpisodes = useMemo(() => {
-    if (!isSingleFile || allMediaEpisodes.length === 0) return [];
+    // Check if torrent has multiple video files (Multi-file webseries episodes)
+    const videoFiles = (torrentFiles || []).filter((f: any) => isVideoFile(f.name || f.path || '', f.length));
+    if (videoFiles.length > 1) {
+      return resolveSeriesEpisodesFromFiles(torrentFiles, allMediaEpisodes, media?.title);
+    }
+
+    if (!isSingleFile || allMediaEpisodes.length === 0) {
+      if (videoFiles.length === 1 && (media?.type === 'SERIES' || media?.category === 'TV_SERIES')) {
+        return resolveSeriesEpisodesFromFiles(torrentFiles, allMediaEpisodes, media?.title);
+      }
+      return [];
+    }
+
     const dur = state.duration || (probeData?.format?.duration ? parseFloat(probeData.format.duration) : 0);
     return resolveSeriesEpisodesInSingleFile(
       allMediaEpisodes,
@@ -449,7 +505,7 @@ export default function VideoPlayer({
       dur,
       media?.seasons?.[0]?.seasonNumber || 1
     );
-  }, [isSingleFile, allMediaEpisodes, probeData, state.duration]);
+  }, [isSingleFile, allMediaEpisodes, probeData, state.duration, torrentFiles, media?.title]);
 
   const currentAutoEpisode = useMemo(() => {
     if (!isSingleFile || resolvedEpisodes.length === 0) return null;
@@ -506,6 +562,7 @@ export default function VideoPlayer({
     };
 
     const update = () => {
+      clearTimeout(stallTimerRef.current);
       setState(s => ({ ...s, currentTime: v.currentTime, duration: v.duration, paused: v.paused, volume: v.volume, isMuted: v.muted }));
       checkLoop(v.currentTime);
 
@@ -514,18 +571,71 @@ export default function VideoPlayer({
       }
     };
 
+    const resetStallWatchdog = () => {
+      clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = setTimeout(() => {
+        const v = videoRef.current;
+        if (!v || v.paused || v.readyState >= 3) return;
+
+        const stats = swarmStatsRef.current;
+        const speed = stats?.speed || 0;
+        const hasActivePeers = (stats?.peers || curTorrent?.seeders || 0) > 0;
+
+        // Auto-failover to next healthy server if current server is completely stalled at 0 speed
+        if (torrents && torrents.length > 1 && (!hasActivePeers || speed < 2000) && !autoAdaptTriggeredRef.current) {
+          const curIdx = torrents.findIndex((t: any) => t.infoHash === activeHash);
+          const seededAlternatives = torrents
+            .map((t: any, idx: number) => ({ t, idx }))
+            .filter((item: any) => item.idx !== curIdx && (item.t.seeders || 0) > 0);
+
+          const nextTarget = seededAlternatives.length > 0 
+            ? seededAlternatives[0] 
+            : { t: torrents[(curIdx + 1) % torrents.length], idx: (curIdx + 1) % torrents.length };
+
+          if (nextTarget.idx !== curIdx) {
+            autoAdaptTriggeredRef.current = true;
+            showOsd(`Server ${curIdx + 1} stalled. Auto-switching to Server ${nextTarget.idx + 1}...`);
+            handleSelectTorrent(nextTarget.t);
+            return;
+          }
+        }
+
+        // If direct stream was stalled with no downloaded bytes, try remuxer
+        const curSrc = v.src || activeSrc;
+        if (!curSrc.includes('/play') && (!stats || stats.downloaded === 0)) {
+          const t = (torrents || []).find((t: any) => t.infoHash === activeHash);
+          const fIdx = activeFileIndex !== undefined ? activeFileIndex : (t ? (t.fileIndex || 0) : 0);
+          showOsd('Optimizing stream pipeline...');
+          setActiveSrc(`/api/v1/stream/${activeHash}/play?fileIndex=${fIdx}&start=0`);
+        }
+      }, 9000);
+    };
+
     const handleWait = () => {
       // If we are within 2.5 seconds of media end, finish gracefully rather than looping in buffer spinner
-      if (totalDuration > 30 && currentMovieTime >= totalDuration - 2.5) {
+      const currentPos = activeSrc.includes('/play') ? (streamStartOffset + v.currentTime) : v.currentTime;
+      if (totalDuration > 30 && currentPos >= totalDuration - 2.5) {
         handleEnded();
         return;
       }
       setState(s => ({ ...s, loading: true, loadMessage: 'Buffering' }));
+      resetStallWatchdog();
     };
 
-    const handleSeek = () => { if (v.readyState < 3) setState(s => ({ ...s, loading: true, loadMessage: 'Buffering' })); };
+    const handleSeek = () => {
+      if (v.readyState < 3) {
+        setState(s => ({ ...s, loading: true, loadMessage: 'Buffering' }));
+        resetStallWatchdog();
+      }
+    };
     const handleReady = () => {
       clearTimeout(stallTimerRef.current);
+      retryCountRef.current = 0;
+      setState(s => ({ ...s, loading: false, error: false }));
+    };
+    const handlePlaying = () => {
+      clearTimeout(stallTimerRef.current);
+      retryCountRef.current = 0;
       setState(s => ({ ...s, loading: false, error: false }));
     };
     
@@ -534,9 +644,31 @@ export default function VideoPlayer({
       const currentSrc = v?.src || activeSrc;
       console.warn('[VideoPlayer] Media error:', v?.error?.code, v?.error?.message, 'src:', currentSrc);
 
-      // If source format not supported and direct MP4 was attempted, try /play remuxer
-      if (v && v.error && v.error.code === 4 && !currentSrc.includes('/play')) {
+      const stats = swarmStatsRef.current;
+      const peerCount = stats?.peers || curTorrent?.seeders || 0;
+      const hasSwarmActivity = peerCount > 0 || (stats?.speed || 0) > 0 || (stats?.downloaded || 0) > 0;
+
+      // 1. If direct stream failed after initial retries, attempt /play remuxer
+      if (v && v.error && !currentSrc.includes('/play')) {
+        if (retryCountRef.current < 3 && hasSwarmActivity) {
+          retryCountRef.current++;
+          setState(s => ({
+            ...s,
+            loading: true,
+            error: false,
+            loadMessage: `Connecting to swarm peers (${peerCount} connected, attempt ${retryCountRef.current}/15)...`
+          }));
+          setTimeout(() => {
+            if (videoRef.current) {
+              videoRef.current.load();
+              videoRef.current.play().catch(() => {});
+            }
+          }, 2500);
+          return;
+        }
+
         setState(s => ({ ...s, loading: true, error: false, loadMessage: 'Optimizing stream playback...' }));
+        retryCountRef.current = 0;
         const t = (torrents || []).find((t:any) => t.infoHash === activeHash);
         const fIdx = activeFileIndex !== undefined ? activeFileIndex : (t ? (t.fileIndex || 0) : 0);
         setTimeout(() => {
@@ -545,9 +677,27 @@ export default function VideoPlayer({
         return;
       }
 
-      // If /play copy failed (e.g. device lacks HEVC hardware decoder), try transcode mode once
-      if (v && v.error && v.error.code === 4 && !transcodeAttemptedRef.current) {
+      // 2. If /play copy failed after retries (e.g. device lacks HEVC hardware decoder), try transcode mode
+      if (v && v.error && !transcodeAttemptedRef.current && currentSrc.includes('/play') && !currentSrc.includes('transcode=1')) {
+        if (retryCountRef.current < 2 && hasSwarmActivity) {
+          retryCountRef.current++;
+          setState(s => ({
+            ...s,
+            loading: true,
+            error: false,
+            loadMessage: `Buffering stream from peers (${peerCount} connected, attempt ${retryCountRef.current}/15)...`
+          }));
+          setTimeout(() => {
+            if (videoRef.current) {
+              videoRef.current.load();
+              videoRef.current.play().catch(() => {});
+            }
+          }, 2500);
+          return;
+        }
+
         transcodeAttemptedRef.current = true;
+        retryCountRef.current = 0;
         setState(s => ({ ...s, loading: true, error: false, loadMessage: 'Enabling high-compatibility mode...' }));
         const t = (torrents || []).find((t:any) => t.infoHash === activeHash);
         const fIdx = activeFileIndex !== undefined ? activeFileIndex : (t ? (t.fileIndex || 0) : 0);
@@ -557,20 +707,24 @@ export default function VideoPlayer({
         return;
       }
 
-      // [RECTIFICATION:TORRENT_AVAILABILITY_AND_LOCAL_CACHE]
-      // Give swarm peers sufficient window to connect and download initial chunk
-      if (retryCountRef.current < 4) {
+      // 3. Swarm buffer retry window: Give swarm peers sufficient window to connect and download initial chunk
+      const maxRetries = hasSwarmActivity ? 15 : 6;
+      if (retryCountRef.current < maxRetries) {
         retryCountRef.current++;
-        setState(s => ({ ...s, loading: true, error: false, loadMessage: `Connecting to swarm peers (${retryCountRef.current}/4)...` }));
+        const msg = peerCount > 0
+          ? `Buffering stream from peers (${peerCount} connected, ${retryCountRef.current}/${maxRetries})...`
+          : `Connecting to swarm peers (${retryCountRef.current}/${maxRetries})...`;
+        setState(s => ({ ...s, loading: true, error: false, loadMessage: msg }));
         setTimeout(() => {
           if (videoRef.current) {
+            videoRef.current.load();
             videoRef.current.play().catch(() => {});
           }
         }, 3000);
         return;
       }
 
-      // If active server is unresponsive and alternatives exist, attempt fallback to next server
+      // 4. If active server is unresponsive and alternatives exist, attempt fallback to next server
       if (torrents && torrents.length > 1 && !autoAdaptTriggeredRef.current) {
         autoAdaptTriggeredRef.current = true;
         const curIdx = torrents.findIndex((t: any) => t.infoHash === activeHash);
@@ -583,27 +737,47 @@ export default function VideoPlayer({
         }
       }
 
+      // 5. If swarm is actively downloading, keep buffering instead of declaring dead source
+      if (hasSwarmActivity && (stats?.speed || 0) > 10000) {
+        setState(s => ({
+          ...s,
+          loading: true,
+          error: false,
+          loadMessage: `Buffering initial piece (${fmtSpeed(stats?.speed || 0).n} ${fmtSpeed(stats?.speed || 0).u})...`
+        }));
+        setTimeout(() => {
+          if (videoRef.current) {
+            videoRef.current.load();
+            videoRef.current.play().catch(() => {});
+          }
+        }, 3000);
+        return;
+      }
+
       setState(s => ({ ...s, loading: true, error: true, loadMessage: 'Source unavailable. Check the torrent or select another server' }));
     };
 
     v.addEventListener('timeupdate', update);
     v.addEventListener('waiting', handleWait);
     v.addEventListener('seeking', handleSeek);
-    ['canplay','playing','seeked'].forEach(e => v.addEventListener(e, handleReady));
+    v.addEventListener('playing', handlePlaying);
+    ['canplay','seeked'].forEach(e => v.addEventListener(e, handleReady));
     v.addEventListener('ended', handleEnded);
     v.addEventListener('error', handleErr);
     ['play','pause','volumechange'].forEach(e => v.addEventListener(e, update));
 
     return () => {
+      clearTimeout(stallTimerRef.current);
       v.removeEventListener('timeupdate', update);
       v.removeEventListener('waiting', handleWait);
       v.removeEventListener('seeking', handleSeek);
-      ['canplay','playing','seeked'].forEach(e => v.removeEventListener(e, handleReady));
+      v.removeEventListener('playing', handlePlaying);
+      ['canplay','seeked'].forEach(e => v.removeEventListener(e, handleReady));
       v.removeEventListener('ended', handleEnded);
       v.removeEventListener('error', handleErr);
       ['play','pause','volumechange'].forEach(e => v.removeEventListener(e, update));
     };
-  }, [activeHash, torrents, activeFileIndex, totalDuration, currentMovieTime, streamStartOffset, isEnded]);
+  }, [activeHash, torrents, activeFileIndex, totalDuration, streamStartOffset, isEnded]);
 
   // [RECTIFICATION:MEDIA_PLAYBACK_TILL_END_AND_MULTI_FILE]
   // Replay from beginning if media has finished
@@ -1120,7 +1294,33 @@ export default function VideoPlayer({
       return;
     }
 
-    // Case 2: Single-file series with continuous stream
+    // Case 2: Multi-file series where each episode is a separate file in the torrent
+    if (typeof episode.fileIndex === 'number') {
+      setActiveEpisodeId(episode.id);
+      setActiveFileIndex(episode.fileIndex);
+      const epNumStr = `S${episode.seasonNumber || 1}E${episode.episodeNumber || 1}`;
+      const epTitle = `${media?.title || ''} - ${epNumStr}: ${episode.title || `Episode ${episode.episodeNumber}`}`;
+      setTitle(epTitle);
+      showOsd(`${epNumStr}: ${episode.title || `Episode ${episode.episodeNumber}`}`);
+
+      if (curTorrent) {
+        const streamUrl = getStreamUrl(curTorrent, episode.fileIndex);
+        setActiveSrc(streamUrl);
+        setStreamStartOffset(0);
+        transcodeAttemptedRef.current = false;
+        retryCountRef.current = 0;
+        
+        const p = !videoRef.current?.paused;
+        const handleLoaded = () => {
+          if (videoRef.current && p) videoRef.current.play().catch(e => console.warn(e));
+          videoRef.current?.removeEventListener('loadedmetadata', handleLoaded);
+        };
+        videoRef.current?.addEventListener('loadedmetadata', handleLoaded);
+      }
+      return;
+    }
+
+    // Case 3: Single-file series with continuous stream
     const isSingle = isSingleFileSeries(media, torrentFiles);
     if (isSingle) {
       const match = resolvedEpisodes.find((r: any) => r.id === episode.id || r.episodeNumber === episode.episodeNumber);
@@ -1138,7 +1338,8 @@ export default function VideoPlayer({
         }
       }
     }
-  }, [media, torrentFiles, resolvedEpisodes, showOsd]);
+  }, [media, torrentFiles, resolvedEpisodes, showOsd, curTorrent, getStreamUrl]);
+
 
   return (
     <div 
@@ -1339,7 +1540,7 @@ export default function VideoPlayer({
           width: 36px;
           height: 36px;
           cursor: pointer; 
-          border-radius: 8px; 
+          border-radius: 9999px; 
           display: grid; 
           place-content: center; 
           transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1552,7 +1753,7 @@ export default function VideoPlayer({
           font-size: 12px; 
           font-weight: 500; 
           cursor: pointer; 
-          border-radius: 8px; 
+          border-radius: 9999px; 
           font-family: inherit; 
           white-space: nowrap; 
           transition: background 0.15s, color 0.15s; 
@@ -1597,10 +1798,7 @@ export default function VideoPlayer({
           place-content: center; 
           justify-items: center; 
           gap: 16px; 
-          /* [RECTIFICATION:BLURRED_LOADING_SCREEN] Blurred background instead of opaque black */
           background: rgba(8, 8, 14, 0.45); 
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
           opacity: 0; 
           pointer-events: none; 
           transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1); 
@@ -1731,10 +1929,9 @@ export default function VideoPlayer({
                   <span>{resolvedEpisodes.length} EPISODES</span>
                 </div>
               )}
-              {media?.seasons?.map((season: any) => (
-                season.episodes.map((ep: any) => {
-                  const resolved = resolvedEpisodes.find((r: any) => r.id === ep.id || r.episodeNumber === ep.episodeNumber);
-                  const isCurrent = activeEpisodeId === ep.id || currentAutoEpisode?.id === ep.id;
+              {resolvedEpisodes.length > 0 ? (
+                resolvedEpisodes.map((ep: any) => {
+                  const isCurrent = activeEpisodeId === ep.id || (typeof ep.fileIndex === 'number' && activeFileIndex === ep.fileIndex) || currentAutoEpisode?.id === ep.id;
                   return (
                     <button 
                       key={ep.id} 
@@ -1744,12 +1941,12 @@ export default function VideoPlayer({
                       <i></i>
                       <div className="flex flex-col text-left truncate flex-1 pr-2">
                         <span className="font-semibold text-xs truncate">
-                          S{String(season.seasonNumber).padStart(2, '0')} E{String(ep.episodeNumber).padStart(2, '0')}
+                          S{String(ep.seasonNumber || 1).padStart(2, '0')} E{String(ep.episodeNumber).padStart(2, '0')}
                         </span>
                         <em className="truncate text-white/70">{ep.title}</em>
-                        {resolved && (
+                        {ep.formattedDuration && (
                           <span className="text-[10px] text-purple-300/80 font-mono mt-0.5">
-                            {resolved.formattedStart} • {resolved.formattedDuration}
+                            {ep.formattedDuration}
                           </span>
                         )}
                       </div>
@@ -1761,7 +1958,39 @@ export default function VideoPlayer({
                     </button>
                   );
                 })
-              ))}
+              ) : (
+                media?.seasons?.map((season: any) => (
+                  season.episodes.map((ep: any) => {
+                    const resolved = resolvedEpisodes.find((r: any) => r.id === ep.id || r.episodeNumber === ep.episodeNumber);
+                    const isCurrent = activeEpisodeId === ep.id || currentAutoEpisode?.id === ep.id;
+                    return (
+                      <button 
+                        key={ep.id} 
+                        className={`opt ${isCurrent ? 'on' : ''}`} 
+                        onClick={() => handleEpisodeSelect(ep)}
+                      >
+                        <i></i>
+                        <div className="flex flex-col text-left truncate flex-1 pr-2">
+                          <span className="font-semibold text-xs truncate">
+                            S{String(season.seasonNumber).padStart(2, '0')} E{String(ep.episodeNumber).padStart(2, '0')}
+                          </span>
+                          <em className="truncate text-white/70">{ep.title}</em>
+                          {resolved && (
+                            <span className="text-[10px] text-purple-300/80 font-mono mt-0.5">
+                              {resolved.formattedStart} • {resolved.formattedDuration}
+                            </span>
+                          )}
+                        </div>
+                        {isCurrent && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/40 text-purple-200 font-bold uppercase shrink-0">
+                            Now
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                ))
+              )}
             </div>
           )}
 
@@ -1844,9 +2073,9 @@ export default function VideoPlayer({
                   <span className="font-mono text-[#8B5CF6]">{audioDelayMs > 0 ? `+${audioDelayMs}` : audioDelayMs} ms</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button className="px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-xs" onClick={() => adjustAudioDelay(-50)}>-50ms</button>
-                  <button className="px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-xs" onClick={() => adjustAudioDelay(+50)}>+50ms</button>
-                  <button className="px-2 py-1 bg-white/5 hover:bg-white/10 rounded text-xs text-white/60 ml-auto" onClick={resetAudioDelay}>Reset</button>
+                  <button className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-full text-xs transition-colors" onClick={() => adjustAudioDelay(-50)}>-50ms</button>
+                  <button className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-full text-xs transition-colors" onClick={() => adjustAudioDelay(+50)}>+50ms</button>
+                  <button className="px-3 py-1 bg-white/5 hover:bg-white/10 rounded-full text-xs text-white/60 ml-auto transition-colors" onClick={resetAudioDelay}>Reset</button>
                 </div>
 
                 <div className="pt-2 border-t border-white/5">
@@ -1910,9 +2139,9 @@ export default function VideoPlayer({
                   <span className="font-mono text-[#8B5CF6]">{subtitleDelayMs > 0 ? `+${subtitleDelayMs}` : subtitleDelayMs} ms</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button className="px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-xs" onClick={() => adjustSubtitleDelay(-50)}>-50ms</button>
-                  <button className="px-2 py-1 bg-white/10 hover:bg-white/20 rounded text-xs" onClick={() => adjustSubtitleDelay(+50)}>+50ms</button>
-                  <button className="px-2 py-1 bg-white/5 hover:bg-white/10 rounded text-xs text-white/60 ml-auto" onClick={resetSubtitleDelay}>Reset</button>
+                  <button className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-full text-xs transition-colors" onClick={() => adjustSubtitleDelay(-50)}>-50ms</button>
+                  <button className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-full text-xs transition-colors" onClick={() => adjustSubtitleDelay(+50)}>+50ms</button>
+                  <button className="px-3 py-1 bg-white/5 hover:bg-white/10 rounded-full text-xs text-white/60 ml-auto transition-colors" onClick={resetSubtitleDelay}>Reset</button>
                 </div>
 
                 <div className="pt-2 border-t border-white/5 space-y-1.5">
@@ -2015,10 +2244,10 @@ export default function VideoPlayer({
               <div className="pt-2 border-t border-white/10">
                 <div className="text-[11px] text-white/50 mb-1.5 font-semibold">FRAME STEPPING ({currentVideoFps} FPS)</div>
                 <div className="flex gap-2">
-                  <button className="flex-1 py-1.5 bg-white/10 hover:bg-white/20 rounded text-xs" onClick={stepFrameBackward}>
+                  <button className="flex-1 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-xs transition-colors" onClick={stepFrameBackward}>
                     ◀ Prev (Shift+E)
                   </button>
-                  <button className="flex-1 py-1.5 bg-white/10 hover:bg-white/20 rounded text-xs" onClick={stepFrameForward}>
+                  <button className="flex-1 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-xs transition-colors" onClick={stepFrameForward}>
                     Next (E) ▶
                   </button>
                 </div>
@@ -2366,7 +2595,7 @@ export default function VideoPlayer({
         </div>
       </div>
 
-      <div className="load">
+            <div className="load">
         <svg className="mark" viewBox="0 -24 124 124" aria-hidden="true">
           <path className="d" pathLength="1" d="M34 80A16 16 0 0 1 24 52A15 15 0 0 1 40 32A20 20 0 0 1 76 28A16 16 0 0 1 92 56A15 15 0 0 1 80 80A14 14 0 0 1 57 82A14 14 0 0 1 34 80Z"/>
           <path className="d c2" pathLength="1" d="M91 50L112 38V77L88 67"/>
@@ -2379,7 +2608,7 @@ export default function VideoPlayer({
         <div className="interactive flex items-center gap-2.5 text-xs text-white/90 bg-white/10 px-3.5 py-1.5 rounded-full border border-white/15 shadow-md">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span>Live Speed: <b>{fmtSpeed(state.speed).n} {fmtSpeed(state.speed).u}</b> ({fmtSpeed(state.speed * 8).n} Mb/s)</span>
-          <span className="text-white/30">·</span>
+          <span className="text-white/30">|</span>
           <span>{curTorrent?.seeders || 0} peers</span>
         </div>
         <button
@@ -2409,14 +2638,14 @@ export default function VideoPlayer({
                 <button
                   key={`load-chip-${t.id || t.infoHash || idx}-${idx}`}
                   type="button"
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${isSelected ? 'bg-[#8B5CF6] text-white border-[#8B5CF6] shadow-md shadow-[#8B5CF6]/30' : 'bg-black/60 text-white/80 border-white/20 hover:bg-white/15'}`}
+                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${isSelected ? 'bg-white text-black border-white shadow-md' : 'bg-black/60 text-white/80 border-white/20 hover:bg-white/15'}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleSelectTorrent(t);
                   }}
                 >
                   <span>Server {idx + 1} ({t.resolution || 'HD'})</span>
-                  {isSmooth && <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1 rounded">Smooth</span>}
+                  {isSmooth && <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1 rounded-full">Smooth</span>}
                 </button>
               );
             })}

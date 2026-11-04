@@ -29,6 +29,8 @@ export async function POST(req: Request) {
     const created = await prisma.media.create({
       data: {
         id: slug,
+        slug,
+        genres: JSON.stringify([]),
         title,
         type: type || 'MOVIE',
         category: category || 'MOVIE',

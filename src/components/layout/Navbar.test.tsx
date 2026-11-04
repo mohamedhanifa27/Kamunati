@@ -1,8 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import Navbar from './Navbar';
-import { featureFlags } from '../../lib/featureFlags';
 
 // Mock next/navigation
 vi.mock('next/navigation', () => ({
@@ -16,23 +15,18 @@ vi.mock('../../store/themeStore', () => ({
 }));
 
 describe('Navbar Component', () => {
-  beforeEach(() => {
-    // Reset flags
-    // @ts-ignore`n    featureFlags.categoryNav = false;
-  });
-
-  it('renders old navigation when flag is OFF', () => {
+  it('renders brand logo and action controls', () => {
     render(<Navbar />);
-    expect(screen.getByText('TV Shows')).toBeTruthy(); // Old link
-    expect(screen.queryByText('Anime')).toBeNull(); // New link
+    expect(screen.getByAltText('Kamunati Logo')).toBeTruthy();
+    expect(screen.getByLabelText('Search')).toBeTruthy();
+    expect(screen.getByText('Sign out')).toBeTruthy();
   });
 
-  it('renders exactly three category items when flag is ON', () => {
-    // @ts-ignore`n    featureFlags.categoryNav = true;
+  it('renders category navigation items', () => {
     render(<Navbar />);
     expect(screen.getByText('Movies')).toBeTruthy();
-    expect(screen.getByText('TV Series')).toBeTruthy();
-    expect(screen.getByText('Anime')).toBeTruthy();
-    expect(screen.queryByText('TV Shows')).toBeNull();
+    expect(screen.getByText('TV-Series')).toBeTruthy();
+    expect(screen.getByText('Animes')).toBeTruthy();
+    expect(screen.getByText('Categories')).toBeTruthy();
   });
 });

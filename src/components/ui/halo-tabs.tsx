@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 
 /** Ambient gradient (pill indicator glow) — same hue family as `HaloCardBorderTrail`. */
 const TAB_GRADIENT_GLOW =
-  "linear-gradient(90deg, transparent 0%, rgba(129,140,248,0.35) 22%, rgba(79,70,229,0.45) 50%, rgba(165,180,252,0.38) 78%, transparent 100%)"
+  "rgba(255, 255, 255, 0.05)"
 
 export type HaloTabsVariant = "underline" | "pill"
 
@@ -94,7 +94,7 @@ export function HaloTabsIndicator({
       className={cn(
         "pointer-events-none absolute z-0",
         variant === "underline" &&
-          "-bottom-px left-[var(--active-tab-left)] h-0.5 w-[var(--active-tab-width)] rounded-none shadow-[0_0_12px_rgba(80,26,150,0.6),0_0_24px_rgba(16,138,194,0.4)] transition-[left,width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] halo-violet-live [mask-image:linear-gradient(90deg,transparent_0%,#000_18%,#000_82%,transparent_100%)] motion-reduce:transition-none",
+          "-bottom-px left-[var(--active-tab-left)] h-0.5 w-[var(--active-tab-width)] rounded-none bg-white shadow-[0_0_8px_rgba(255,255,255,0.4)] transition-[left,width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] [mask-image:linear-gradient(90deg,transparent_0%,#000_18%,#000_82%,transparent_100%)] motion-reduce:transition-none",
         variant === "pill" &&
           "top-[var(--active-tab-top)] left-[var(--active-tab-left)] h-[var(--active-tab-height)] w-[var(--active-tab-width)] rounded-full transition-[left,width,top,height] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
         className
@@ -122,7 +122,7 @@ export function HaloTabsIndicator({
           className="pointer-events-none absolute inset-0 rounded-full opacity-90"
           style={{
             background:
-              "linear-gradient(90deg, rgba(80,26,150,0.3), rgba(16,138,194,0.35), rgba(80,26,150,0.3))",
+              "rgba(255, 255, 255, 0.05)",
             mixBlendMode: "multiply",
           }}
         />

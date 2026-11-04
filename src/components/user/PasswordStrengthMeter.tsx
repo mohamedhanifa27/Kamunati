@@ -56,7 +56,7 @@ export function PasswordStrengthMeter({ password, userInputs, onScoreChange }: {
     { label: 'Does not contain your name/email', passed: notName && password.length > 0 },
   ];
 
-  let colorClass = 'text-red-500';
+  let colorClass = 'text-amber-500';
   if (score === 2) colorClass = 'text-orange-400';
   if (score >= 3) colorClass = 'text-green-500';
 
@@ -76,7 +76,7 @@ export function PasswordStrengthMeter({ password, userInputs, onScoreChange }: {
         <div 
           className="absolute top-0 left-0 h-full w-full origin-left transition-transform duration-300 ease-out"
           style={{
-            background: 'linear-gradient(90deg, #FF4D4F 0%, #FFA940 50%, #3DD68C 100%)',
+            background: 'linear-gradient(90deg, #F59E0B 0%, #FBBF24 50%, #3DD68C 100%)',
             transform: `scaleX(${level.fill / 100})`
           }}
         />

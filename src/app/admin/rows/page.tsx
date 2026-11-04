@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import useSWR, { mutate } from 'swr';
+import HeroBannerControl from '@/components/admin/HeroBannerControl';
 import { 
   Plus, 
   ArrowUp, 
@@ -43,6 +44,7 @@ interface MediaOption {
   title: string;
   posterPath?: string | null;
   releaseYear?: number | null;
+  yearRange?: string | null;
   category?: string | null;
 }
 
@@ -243,7 +245,7 @@ export default function AdminLandingRowsPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={handleReset}
-            className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-lg text-sm border border-white/10 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-full text-sm border border-white/10 transition-colors"
             title="Restore default trending, genre, and top rated rows"
           >
             <RotateCcw size={16} />
@@ -252,11 +254,22 @@ export default function AdminLandingRowsPage() {
 
           <button
             onClick={openCreateModal}
-            className="flex items-center gap-2 px-5 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-medium shadow-[0_0_20px_rgba(80,26,150,0.4)] transition-all"
+            className="flex items-center gap-2 px-5 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-full text-sm font-semibold shadow-md transition-all active:scale-95"
           >
             <Plus size={18} />
             <span>Add Row</span>
           </button>
+        </div>
+      </div>
+
+      {/* Hero Banner Control */}
+      <HeroBannerControl />
+
+      {/* Rows Header */}
+      <div className="flex items-center justify-between pt-2">
+        <div>
+          <h2 className="text-xl font-heading font-bold text-white tracking-tight">Horizontal Content Rows</h2>
+          <p className="text-white/40 text-xs mt-0.5">Organize category rows, automated carousels, and curated highlights.</p>
         </div>
       </div>
 
@@ -278,7 +291,7 @@ export default function AdminLandingRowsPage() {
           </p>
           <button
             onClick={handleReset}
-            className="px-6 py-2.5 bg-primary text-white rounded-lg text-sm font-medium"
+            className="px-6 py-2.5 bg-primary text-white rounded-full text-sm font-medium"
           >
             Load Default Rows
           </button>
@@ -301,7 +314,7 @@ export default function AdminLandingRowsPage() {
                     <button
                       onClick={() => handleMove(index, 'up')}
                       disabled={index === 0}
-                      className="p-1 hover:bg-white/10 disabled:opacity-20 rounded text-white/70 hover:text-white transition-colors"
+                      className="p-1 hover:bg-white/10 disabled:opacity-20 rounded-full text-white/70 hover:text-white transition-colors"
                       title="Move up"
                     >
                       <ArrowUp size={14} />
@@ -309,7 +322,7 @@ export default function AdminLandingRowsPage() {
                     <button
                       onClick={() => handleMove(index, 'down')}
                       disabled={index === rows.length - 1}
-                      className="p-1 hover:bg-white/10 disabled:opacity-20 rounded text-white/70 hover:text-white transition-colors"
+                      className="p-1 hover:bg-white/10 disabled:opacity-20 rounded-full text-white/70 hover:text-white transition-colors"
                       title="Move down"
                     >
                       <ArrowDown size={14} />
@@ -358,7 +371,7 @@ export default function AdminLandingRowsPage() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleToggleEnabled(row)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                       row.isEnabled
                         ? 'bg-green-500/10 text-green-400 border-green-500/20 hover:bg-green-500/20'
                         : 'bg-white/5 text-white/40 border-white/10 hover:bg-white/10'
@@ -370,7 +383,7 @@ export default function AdminLandingRowsPage() {
 
                   <button
                     onClick={() => openEditModal(row)}
-                    className="p-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-lg border border-white/10 transition-colors"
+                    className="p-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-full border border-white/10 transition-colors"
                     title="Edit row configuration"
                   >
                     <Edit3 size={16} />
@@ -378,7 +391,7 @@ export default function AdminLandingRowsPage() {
 
                   <button
                     onClick={() => handleDelete(row)}
-                    className="p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg border border-red-500/20 transition-colors"
+                    className="p-2 bg-white/5 hover:bg-white/10 text-white/50 hover:text-white rounded-full border border-white/10 transition-colors"
                     title="Delete row"
                   >
                     <Trash2 size={16} />
@@ -405,7 +418,7 @@ export default function AdminLandingRowsPage() {
               </div>
               <button 
                 onClick={() => setModalOpen(false)}
-                className="p-1 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-colors"
+                className="p-1 hover:bg-white/10 rounded-full text-white/50 hover:text-white transition-colors"
               >
                 <X size={20} />
               </button>
@@ -433,7 +446,7 @@ export default function AdminLandingRowsPage() {
                       key={title}
                       type="button"
                       onClick={() => setFormTitle(title)}
-                      className="text-[11px] px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 text-white/60 hover:text-white border border-white/5 transition-colors"
+                      className="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-white/60 hover:text-white border border-white/5 transition-colors"
                     >
                       {title}
                     </button>
@@ -510,6 +523,7 @@ export default function AdminLandingRowsPage() {
                     <option value="MOVIE" className="bg-bg text-white">Movies Only</option>
                     <option value="TV_SERIES" className="bg-bg text-white">TV Series Only</option>
                     <option value="ANIME" className="bg-bg text-white">Anime Only</option>
+                    <option value="COLLECTION" className="bg-bg text-white">Movie (Multiple Files) / Collection</option>
                   </select>
                 </div>
 
@@ -539,7 +553,7 @@ export default function AdminLandingRowsPage() {
                       <button
                         type="button"
                         onClick={() => setFormCustomIds([])}
-                        className="text-xs text-red-400 hover:underline"
+                        className="text-xs text-white/50 hover:text-white hover:underline"
                       >
                         Clear Selection
                       </button>
@@ -583,7 +597,7 @@ export default function AdminLandingRowsPage() {
                               )}
                               <div>
                                 <span className="font-semibold block text-white">{media.title}</span>
-                                <span className="text-[10px] text-white/40">{media.releaseYear || ''} • {media.category}</span>
+                                <span className="text-[10px] text-white/40">{(media.category === 'COLLECTION' && media.yearRange) ? media.yearRange : (media.releaseYear || '')} • {media.category}</span>
                               </div>
                             </div>
 
@@ -606,7 +620,7 @@ export default function AdminLandingRowsPage() {
                 <button
                   type="button"
                   onClick={() => setFormEnabled(!formEnabled)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                     formEnabled 
                       ? 'bg-green-500/10 text-green-400 border-green-500/30' 
                       : 'bg-white/5 text-white/40 border-white/10'
@@ -621,14 +635,14 @@ export default function AdminLandingRowsPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-lg text-sm transition-colors"
+                  className="px-5 py-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-full text-sm transition-colors font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-6 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-medium shadow-[0_0_15px_rgba(80,26,150,0.4)] disabled:opacity-50 transition-all"
+                  className="px-6 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-full text-sm font-semibold shadow-lg disabled:opacity-50 transition-all active:scale-95"
                 >
                   {isSaving ? 'Saving...' : editingRow ? 'Update Row' : 'Create Row'}
                 </button>

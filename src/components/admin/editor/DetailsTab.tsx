@@ -16,8 +16,9 @@ const detailsSchema = z.object({
   hoverTagline: z.string().max(120, 'Max 120 characters').optional(),
   overview: z.string().optional(),
   type: z.enum(['MOVIE', 'SERIES']),
-  category: z.enum(['MOVIE', 'TV_SERIES', 'ANIME']),
+  category: z.enum(['MOVIE', 'TV_SERIES', 'ANIME', 'COLLECTION']),
   releaseYear: z.number().int().min(1900).max(2100).optional().or(z.nan()),
+  yearRange: z.string().optional(),
   runtime: z.number().optional().or(z.nan()),
   maturityRating: z.string().optional(),
   isPublished: z.boolean(),
@@ -34,7 +35,7 @@ export default function DetailsTab({ data }: { data: any }) {
   const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [tmdbInput, setTmdbInput] = useState(data?.tmdbId?.toString() || '');
-  const [tmdbType, setTmdbType] = useState<'movie' | 'tv'>(data?.type === 'SERIES' ? 'tv' : 'movie');
+  const [tmdbType, setTmdbType] = useState<'movie' | 'tv' | 'collection'>(data?.category === 'COLLECTION' ? 'collection' : (data?.type === 'SERIES' ? 'tv' : 'movie'));
   const [isFetchingTmdb, setIsFetchingTmdb] = useState(false);
 
   const { register, handleSubmit, formState: { errors, isDirty }, watch, reset, setValue } = useForm<DetailsFormValues>({
@@ -49,6 +50,7 @@ export default function DetailsTab({ data }: { data: any }) {
       type: data?.type || 'MOVIE',
       category: data?.category || 'MOVIE',
       releaseYear: data?.releaseYear || new Date().getFullYear(),
+      yearRange: data?.yearRange || '',
       runtime: data?.runtime || 0,
       maturityRating: data?.maturityRating || '',
       isPublished: data?.isPublished ?? false,
@@ -81,6 +83,7 @@ export default function DetailsTab({ data }: { data: any }) {
       if (tmdb.type) setValue('type', tmdb.type as any, { shouldDirty: true });
       if (tmdb.category) setValue('category', tmdb.category as any, { shouldDirty: true });
       if (tmdb.releaseYear) setValue('releaseYear', tmdb.releaseYear, { shouldDirty: true });
+      if (tmdb.yearRange) { patchData.yearRange = tmdb.yearRange; setValue('yearRange', tmdb.yearRange, { shouldDirty: true }); }
       if (tmdb.runtime) setValue('runtime', tmdb.runtime, { shouldDirty: true });
 
       // Save non-form fields (poster, backdrop, logo, tmdbId, genres, rating, etc.) directly to DB
@@ -176,7 +179,7 @@ export default function DetailsTab({ data }: { data: any }) {
         </div>
         <button 
           disabled={!isDirty || isSaving}
-          className="bg-primary hover:bg-primary-hover text-white font-medium py-2 px-6 rounded-lg transition-colors flex items-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+          className="bg-white hover:bg-neutral-200 text-black font-semibold py-2 px-6 rounded-full transition-all active:scale-95 flex items-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSaving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
           Save Changes
@@ -196,17 +199,18 @@ export default function DetailsTab({ data }: { data: any }) {
           />
           <select
             value={tmdbType}
-            onChange={(e) => setTmdbType(e.target.value as 'movie' | 'tv')}
+            onChange={(e) => setTmdbType(e.target.value as 'movie' | 'tv' | 'collection')}
             className="bg-black/60 border border-white/20 rounded-lg py-2.5 px-4 text-white focus:outline-none focus:border-primary transition-colors appearance-none"
           >
             <option value="movie">Movie</option>
             <option value="tv">TV Show</option>
+            <option value="collection">Movie (Multiple Files) / Collection</option>
           </select>
           <button
             type="button"
             onClick={fetchTmdb}
             disabled={isFetchingTmdb}
-            className="bg-primary hover:bg-primary-hover text-white font-medium py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+            className="bg-white/10 hover:bg-white/20 text-white font-medium py-2.5 px-6 rounded-full border border-white/10 transition-all active:scale-95 flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
           >
             {isFetchingTmdb ? <Loader2 size={16} className="animate-spin" /> : null}
             Fetch TMDB
@@ -222,7 +226,7 @@ export default function DetailsTab({ data }: { data: any }) {
             {...register('title')} 
             className="w-full bg-black/60 border border-white/20 rounded-lg py-2.5 px-4 text-white focus:outline-none focus:border-primary transition-colors"
           />
-          {errors.title && <p className="text-red-400 text-xs mt-1">{errors.title.message}</p>}
+          {errors.title && <p className="text-amber-400 text-xs mt-1">{errors.title.message}</p>}
         </div>
 
         <div className="space-y-2 col-span-2 md:col-span-1">
@@ -232,7 +236,7 @@ export default function DetailsTab({ data }: { data: any }) {
             disabled={!!data?.id} // Disabled if existing
             className="w-full bg-black/60 border border-white/20 rounded-lg py-2.5 px-4 text-white focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
           />
-          {errors.slug && <p className="text-red-400 text-xs mt-1">{errors.slug.message}</p>}
+          {errors.slug && <p className="text-amber-400 text-xs mt-1">{errors.slug.message}</p>}
         </div>
         
         <div className="space-y-2">
@@ -261,6 +265,7 @@ export default function DetailsTab({ data }: { data: any }) {
             <option value="MOVIE">Movie</option>
             <option value="TV_SERIES">TV Series</option>
             <option value="ANIME">Anime</option>
+            <option value="COLLECTION">Movie (Multiple Files) / Collection</option>
           </select>
           <p className="text-xs text-white/40 mt-1">Anime can be a movie or a series. Structure comes from the Structure Type above.</p>
         </div>
@@ -276,7 +281,7 @@ export default function DetailsTab({ data }: { data: any }) {
         <div className="space-y-2 col-span-2 md:col-span-1">
           <label className="flex items-center justify-between text-sm font-medium text-white/70">
             <span>Hover Tagline (Billboard)</span>
-            <span className={`text-xs ${hoverTaglineLength > 120 ? 'text-red-400' : 'text-white/40'}`}>
+            <span className={`text-xs ${hoverTaglineLength > 120 ? 'text-amber-400' : 'text-white/40'}`}>
               {hoverTaglineLength}/120
             </span>
           </label>
@@ -284,7 +289,7 @@ export default function DetailsTab({ data }: { data: any }) {
             {...register('hoverTagline')} 
             className="w-full bg-black/60 border border-white/20 rounded-lg py-2.5 px-4 text-white focus:outline-none focus:border-primary transition-colors"
           />
-          {errors.hoverTagline && <p className="text-red-400 text-xs mt-1">{errors.hoverTagline.message}</p>}
+          {errors.hoverTagline && <p className="text-amber-400 text-xs mt-1">{errors.hoverTagline.message}</p>}
         </div>
 
         <div className="space-y-2 col-span-2">
@@ -333,6 +338,15 @@ export default function DetailsTab({ data }: { data: any }) {
         </div>
 
         <div className="space-y-2 col-span-2 md:col-span-1">
+          <label className="text-sm font-medium text-white/70">Year Range (from-to)</label>
+          <input 
+            {...register('yearRange')} 
+            className="w-full bg-black/60 border border-white/20 rounded-lg py-2.5 px-4 text-white focus:outline-none focus:border-primary transition-colors" 
+            placeholder="e.g. 1993 - 2025"
+          />
+        </div>
+
+        <div className="space-y-2 col-span-2 md:col-span-1">
           <label className="text-sm font-medium text-white/70">Maturity Rating</label>
           <input 
             {...register('maturityRating')} 
@@ -366,7 +380,7 @@ export default function DetailsTab({ data }: { data: any }) {
           <span className="text-white font-medium">You have unsaved changes in Details</span>
           <button 
             disabled={isSaving}
-            className="bg-primary hover:bg-primary-hover text-white font-medium py-1.5 px-4 rounded-lg transition-colors ml-4"
+            className="bg-white hover:bg-neutral-200 text-black font-semibold py-1.5 px-5 rounded-full transition-all active:scale-95 ml-4 shadow-md"
           >
             Save
           </button>

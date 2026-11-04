@@ -1,105 +1,144 @@
 import React from 'react';
 import { PrismaClient } from '@prisma/client';
 import { Link } from 'next-view-transitions';
-import { Film, Edit3, Plus, Trash2, Globe, EyeOff } from 'lucide-react';
+import { Film, Edit3, Plus, Trash2, Globe, EyeOff, Library } from 'lucide-react';
 import { deleteMedia } from './actions';
 import MergeDuplicatesModal from '@/components/admin/MergeDuplicatesModal';
+import { getHeroBannerConfig } from '@/lib/heroBannerConfig';
+import HeroPinButton from '@/components/admin/HeroPinButton';
 
 export const dynamic = 'force-dynamic';
 const prisma = new PrismaClient();
 
 export default async function MediaLibraryPage() {
-  const mediaList = await prisma.media.findMany({
-    orderBy: { createdAt: 'desc' },
-    include: { torrents: true }
-  });
+  const [mediaList, heroConfig] = await Promise.all([
+    prisma.media.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { torrents: true }
+    }),
+    getHeroBannerConfig(prisma),
+  ]);
 
   return (
-    <div className="p-8">
-      <div className="flex justify-between items-center mb-8">
+    <div className="max-w-7xl mx-auto space-y-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-heading font-bold text-white">Media Library</h1>
-          <p className="text-white/50 mt-1">Manage all uploaded movies, TV shows, and anime.</p>
+          <h1 className="text-3xl font-heading font-bold text-white tracking-tight">Media Library</h1>
+          <p className="text-white/40 text-sm mt-1">Manage all uploaded movies, collections, TV shows, and anime.</p>
         </div>
         <div className="flex items-center gap-3">
           <MergeDuplicatesModal />
           <Link 
             href="/admin/media/new" 
-            className="bg-primary hover:bg-primary-hover text-white px-6 py-2.5 rounded-lg font-medium flex items-center gap-2 transition-colors shadow-[0_0_15px_rgba(80,26,150,0.4)]"
+            className="bg-white hover:bg-neutral-200 text-black px-5 py-2.5 rounded-full text-xs font-semibold tracking-wide flex items-center gap-2 transition-all duration-150 active:scale-95 shadow-md"
           >
-            <Plus size={18} />
+            <Plus size={16} />
             <span>Add Media</span>
           </Link>
         </div>
       </div>
 
-      <div className="bg-black/40 border border-white/10 rounded-xl overflow-hidden shadow-lg">
+      {/* Apple Squircle Table Card */}
+      <div className="bg-white/[0.02] border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl backdrop-blur-xl">
+        <div className="px-6 py-4 border-b border-white/[0.06] flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-white tracking-tight">Catalog Items</h2>
+          <span className="text-xs text-white/40">{mediaList.length} items</span>
+        </div>
+
         <table className="w-full text-left text-sm text-white/80">
-          <thead className="bg-white/5 text-white/50 font-medium border-b border-white/10">
+          <thead className="bg-white/[0.02] text-white/40 text-[11px] font-semibold uppercase tracking-wider border-b border-white/[0.06]">
             <tr>
-              <th className="px-6 py-4">Title</th>
-              <th className="px-6 py-4">Type</th>
-              <th className="px-6 py-4">Visibility</th>
-              <th className="px-6 py-4">Torrent Status</th>
-              <th className="px-6 py-4 text-right">Actions</th>
+              <th className="px-6 py-3.5">Title</th>
+              <th className="px-6 py-3.5">Category</th>
+              <th className="px-6 py-3.5">Visibility</th>
+              <th className="px-6 py-3.5">Torrent Status</th>
+              <th className="px-6 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-white/[0.04]">
             {mediaList.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-white/30">
+                <td colSpan={5} className="px-6 py-16 text-center text-white/30 text-sm">
                   No media found. Click "Add Media" to get started.
                 </td>
               </tr>
             )}
-            {mediaList.map((media) => (
-              <tr key={media.id} className="hover:bg-white/5 transition-colors group">
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    {media.posterPath ? (
-                      <img src={media.posterPath} alt={media.title} className="w-12 h-16 object-cover rounded shadow border border-white/10" />
-                    ) : (
-                      <div className="w-12 h-16 bg-white/10 rounded flex items-center justify-center border border-white/10">
-                        <Film size={20} className="text-white/30" />
+            {mediaList.map((media) => {
+              const isCol = media.category === 'COLLECTION';
+              return (
+                <tr key={media.id} className="hover:bg-white/[0.03] transition-colors group">
+                  <td className="px-6 py-3.5">
+                    <div className="flex items-center gap-3.5">
+                      {media.posterPath ? (
+                        <img src={media.posterPath} alt={media.title} referrerPolicy="no-referrer" className="w-11 h-16 object-cover rounded-xl border border-white/10 shadow-sm shrink-0" />
+                      ) : (
+                        <div className="w-11 h-16 bg-white/5 rounded-xl flex items-center justify-center border border-white/10 shrink-0">
+                          {isCol ? <Library size={18} className="text-white/40" /> : <Film size={18} className="text-white/40" />}
+                        </div>
+                      )}
+                      <div>
+                        <span className="font-semibold text-white group-hover:text-white/90 transition-colors text-sm block">{media.title}</span>
+                        <span className="text-xs text-white/40 mt-0.5 block">{isCol && media.yearRange ? media.yearRange : (media.releaseYear || 'Unknown Year')}</span>
                       </div>
-                    )}
-                    <div>
-                      <span className="font-semibold text-white group-hover:text-primary transition-colors text-base block">{media.title}</span>
-                      <span className="text-xs text-white/40 mt-0.5 block">{media.releaseYear || 'Unknown Year'}</span>
                     </div>
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  <span className="bg-white/10 px-2.5 py-1 rounded-full text-[10px] tracking-wider uppercase border border-white/20 font-semibold">{media.type}</span>
-                </td>
-                <td className="px-6 py-4">
-                  {media.isPublished ? (
-                    <span className="text-green-400 flex items-center gap-1.5 font-medium"><Globe size={14} /> Live</span>
-                  ) : (
-                    <span className="text-white/50 flex items-center gap-1.5 font-medium"><EyeOff size={14} /> Unlive</span>
-                  )}
-                </td>
-                <td className="px-6 py-4">
-                  {media.torrents && media.torrents.length > 0 ? (
-                    <span className="text-primary flex items-center gap-1.5 font-medium"><div className="w-2 h-2 rounded-full bg-primary animate-pulse" /> Linked ({media.torrents.length})</span>
-                  ) : (
-                    <span className="text-yellow-400 flex items-center gap-1.5 font-medium"><div className="w-2 h-2 rounded-full bg-yellow-400" /> Pending</span>
-                  )}
-                </td>
-                <td className="px-6 py-4 text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    <Link href={`/admin/media/${media.id}`} className="p-2 bg-white/5 hover:bg-white/10 rounded-lg text-white/70 hover:text-white transition-colors border border-white/5">
-                      <Edit3 size={16} />
-                    </Link>
-                    <form action={deleteMedia.bind(null, media.id)}>
-                      <button type="submit" className="p-2 bg-red-500/10 hover:bg-red-500/20 rounded-lg text-red-400/70 hover:text-red-400 transition-colors border border-red-500/10">
-                        <Trash2 size={16} />
-                      </button>
-                    </form>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="px-6 py-3.5">
+                    <span className="bg-white/[0.06] px-2.5 py-1 rounded-full text-[10px] tracking-wider uppercase border border-white/[0.08] font-semibold text-white/80">
+                      {isCol ? 'Collection' : media.type}
+                    </span>
+                  </td>
+                  <td className="px-6 py-3.5">
+                    {media.isPublished ? (
+                      <span className="text-emerald-400 text-xs flex items-center gap-1.5 font-medium">
+                        <Globe size={13} /> Live
+                      </span>
+                    ) : (
+                      <span className="text-white/40 text-xs flex items-center gap-1.5 font-medium">
+                        <EyeOff size={13} /> Unlive
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-6 py-3.5">
+                    {media.torrents && media.torrents.length > 0 ? (
+                      <span className="text-white/80 text-xs flex items-center gap-1.5 font-medium">
+                        <span className="w-2 h-2 rounded-full bg-white animate-pulse" /> Linked ({media.torrents.length})
+                      </span>
+                    ) : (
+                      <span className="text-amber-400 text-xs flex items-center gap-1.5 font-medium">
+                        <span className="w-2 h-2 rounded-full bg-amber-400" /> Pending
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-6 py-3.5 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <HeroPinButton 
+                        mediaId={media.id} 
+                        mediaTitle={media.title} 
+                        isPinned={heroConfig.pinnedMediaId === media.id} 
+                        isGloballyEnabled={heroConfig.isEnabled} 
+                      />
+                      <Link 
+                        href={`/admin/media/${media.id}`} 
+                        className="p-2 hover:bg-white/10 rounded-xl text-white/50 hover:text-white transition-all active:scale-95"
+                        title="Edit Details"
+                      >
+                        <Edit3 size={16} />
+                      </Link>
+                      <form action={deleteMedia.bind(null, media.id)}>
+                        <button 
+                          type="submit" 
+                          className="p-2 hover:bg-white/10 rounded-xl text-white/40 hover:text-white transition-all active:scale-95"
+                          title="Remove Title"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

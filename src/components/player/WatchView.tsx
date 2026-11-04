@@ -24,10 +24,13 @@ import {
 import VideoPlayer from './VideoPlayer';
 import { AmbientPauser } from '@/features/ambient';
 import { useNotification } from '../ui/NotificationProvider';
+import { ReviewsSection } from '../title/ReviewsSection';
 // [RECTIFICATION:SINGLE_FILE_SERIES_EPISODES]
 import { 
   isSingleFileSeries, 
   resolveSeriesEpisodesInSingleFile, 
+  resolveSeriesEpisodesFromFiles,
+  isVideoFile, 
   ResolvedEpisode 
 } from '@/lib/seriesEpisodeResolver';
 
@@ -52,6 +55,7 @@ interface WatchViewProps {
   streamUrl: string;
   initialInfoHash: string;
   similarMovies: SimilarMovieItem[];
+  initialTorrentFiles?: any[];
 }
 
 export default function WatchView({
@@ -59,7 +63,8 @@ export default function WatchView({
   torrents,
   streamUrl,
   initialInfoHash,
-  similarMovies = []
+  similarMovies = [],
+  initialTorrentFiles = []
 }: WatchViewProps) {
   const router = useRouter();
   const { notify } = useNotification();
@@ -71,28 +76,56 @@ export default function WatchView({
 
   // [RECTIFICATION:SINGLE_FILE_SERIES_EPISODES]
   const [activeEpisodeId, setActiveEpisodeId] = useState<string | null>(media.seasons?.[0]?.episodes?.[0]?.id || null);
-  const isSingleFile = useMemo(() => isSingleFileSeries(media), [media]);
+  const [torrentFiles, setTorrentFiles] = useState<any[]>(initialTorrentFiles || []);
+  const [activeFileIndex, setActiveFileIndex] = useState<number>(0);
+  const isSingleFile = useMemo(() => isSingleFileSeries(media, torrentFiles), [media, torrentFiles]);
 
   const seriesEpisodes = useMemo(() => {
-    const eps: any[] = [];
+    const dbEpisodes: any[] = [];
     (media.seasons || []).forEach((s: any) => {
       (s.episodes || []).forEach((e: any) => {
-        eps.push({ ...e, seasonNumber: s.seasonNumber });
+        dbEpisodes.push({ ...e, seasonNumber: s.seasonNumber });
       });
     });
-    if (eps.length === 0) return [];
-    if (isSingleFile) {
-      return resolveSeriesEpisodesInSingleFile(eps, undefined, media.runtime ? media.runtime * 60 : undefined);
+
+    // Check if torrent has multiple video files (Multi-file webseries episodes)
+    const videoFiles = (torrentFiles || []).filter((f: any) => isVideoFile(f.name || f.path || '', f.length));
+    if (videoFiles.length > 1) {
+      return resolveSeriesEpisodesFromFiles(torrentFiles, dbEpisodes, media.title);
     }
-    return eps.map(e => ({
+
+    if (dbEpisodes.length === 0) {
+      if (videoFiles.length === 1 && (media.type === 'SERIES' || media.category === 'TV_SERIES')) {
+        return resolveSeriesEpisodesFromFiles(torrentFiles, dbEpisodes, media.title);
+      }
+      return [];
+    }
+
+    const isSingle = isSingleFileSeries(media, torrentFiles);
+    if (isSingle) {
+      return resolveSeriesEpisodesInSingleFile(dbEpisodes, undefined, media.runtime ? media.runtime * 60 : undefined);
+    }
+
+    return dbEpisodes.map(e => ({
       ...e,
       formattedStart: '',
       formattedDuration: e.duration ? `${e.duration}m` : ''
     }));
-  }, [media, isSingleFile]);
+  }, [media, torrentFiles]);
+
+  const isMultiFile = useMemo(() => seriesEpisodes.some((e: any) => e.isMultiFile), [seriesEpisodes]);
+
+  useEffect(() => {
+    if (!activeEpisodeId && seriesEpisodes.length > 0) {
+      setActiveEpisodeId(seriesEpisodes[0].id);
+    }
+  }, [seriesEpisodes, activeEpisodeId]);
 
   const handleEpisodeClick = (ep: any) => {
     setActiveEpisodeId(ep.id);
+    if (typeof ep.fileIndex === 'number') {
+      setActiveFileIndex(ep.fileIndex);
+    }
     if (playerRef.current?.playEpisode) {
       playerRef.current.playEpisode(ep);
     }
@@ -307,6 +340,7 @@ export default function WatchView({
                   isTheater={isTheater}
                   playerRef={playerRef}
                   onActiveTorrentChange={setActiveTorrentHash}
+                  initialTorrentFiles={torrentFiles}
                 />
               </div>
             </div>
@@ -368,7 +402,7 @@ export default function WatchView({
                   {/* [RECTIFICATION:REMOVE_LIVE_GRADIENT_FILL_IN_BUTTONS] Filled live gradient in primary action button */}
                   <button
                     onClick={handleFullscreenTrigger}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full btn-live-gradient text-white font-medium text-xs sm:text-sm shadow-lg shadow-purple-600/25 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-neutral-200 hover:text-white text-xs sm:text-sm font-medium transition-all hover:scale-[1.02] active:scale-[0.98]"
                     title="Watch in Fullscreen (f)"
                   >
                     <Maximize2 size={15} />
@@ -528,6 +562,7 @@ export default function WatchView({
                             <img
                               src={ep.stillPath || media.backdropPath || media.posterPath || '/logo.svg'}
                               alt={ep.title}
+                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover transition-transform group-hover:scale-105"
                             />
                             <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -553,7 +588,7 @@ export default function WatchView({
                               )}
                             </div>
                             <h3 className="text-xs sm:text-sm font-semibold text-white truncate mt-0.5 group-hover:text-purple-300 transition-colors">
-                              {ep.title}
+                              {ep.title ? (ep.title.toLowerCase().startsWith('episode') ? ep.title : `Episode ${ep.episodeNumber}: ${ep.title}`) : `Episode ${ep.episodeNumber}`}
                             </h3>
                             {ep.overview && (
                               <p className="text-[11px] text-neutral-400 line-clamp-1 font-pixelcode mt-1">
@@ -567,6 +602,9 @@ export default function WatchView({
                   </div>
                 </div>
               )}
+
+              {/* Reviews of the media below description */}
+              <ReviewsSection mediaId={media.id} variant="watch" />
             </div>
           </div>
 
@@ -622,6 +660,7 @@ export default function WatchView({
                           src={thumbUrl}
                           alt={similar.title}
                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          referrerPolicy="no-referrer"
                           loading="lazy"
                         />
                         
@@ -656,7 +695,7 @@ export default function WatchView({
 
                         {/* Category & Year */}
                         <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 mt-1">
-                          <span>{similar.releaseYear || 'Movie'}</span>
+                          <span>{similar.category === 'COLLECTION' && similar.yearRange ? similar.yearRange : (similar.releaseYear || 'Movie')}</span>
                           <span>•</span>
                           <span className="capitalize">{similar.category?.toLowerCase().replace('_', ' ') || 'Movie'}</span>
                         </div>

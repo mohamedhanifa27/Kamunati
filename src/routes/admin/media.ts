@@ -63,7 +63,8 @@ export default async function adminMediaRoutes(fastify: FastifyInstance) {
             imdbId: tmdbData.imdb_id,
             title: tmdbData.title || tmdbData.name,
             originalTitle: tmdbData.original_title || tmdbData.original_name,
-            type,
+            type: type === 'COLLECTION' ? 'SERIES' : type,
+            category: type === 'COLLECTION' ? 'COLLECTION' : (type === 'SERIES' ? 'TV_SERIES' : 'MOVIE'),
             slug,
             overview: tmdbData.overview,
             tagline: tmdbData.tagline,
@@ -117,6 +118,37 @@ export default async function adminMediaRoutes(fastify: FastifyInstance) {
           }
         }
         
+        if ((type === 'COLLECTION' || tmdbData.is_collection) && tmdbData.parts && tmdbData.parts.length > 0) {
+          const season = await tx.season.create({
+            data: {
+              mediaId: newMedia.id,
+              seasonNumber: 1,
+              name: 'Collection Movies',
+              overview: `Titles in ${newMedia.title}`,
+              posterPath: getImageUrl(tmdbData.poster_path),
+            }
+          });
+
+          const sortedParts = [...tmdbData.parts].sort((a: any, b: any) => {
+            const da = a.release_date ? new Date(a.release_date).getTime() : 0;
+            const db = b.release_date ? new Date(b.release_date).getTime() : 0;
+            return da - db;
+          });
+
+          const episodesData = sortedParts.map((p: any, idx: number) => ({
+            seasonId: season.id,
+            episodeNumber: idx + 1,
+            title: p.title || p.name || `Part ${idx + 1}`,
+            overview: p.overview || '',
+            stillPath: getImageUrl(p.backdrop_path || p.poster_path),
+            airDate: p.release_date ? new Date(p.release_date) : null,
+          }));
+
+          await tx.episode.createMany({
+            data: episodesData
+          });
+        }
+
         return newMedia;
       });
 

@@ -42,7 +42,7 @@ function ConfirmDialog({ isOpen, title, count, onConfirm, onCancel }: ConfirmDia
           </button>
           <button 
             onClick={onConfirm}
-            className="px-4 py-2 rounded-full font-medium bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white transition-colors"
+            className="px-4 py-2 rounded-full font-medium bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-black transition-colors"
           >
             Clear
           </button>
@@ -163,7 +163,7 @@ export default function ProfileDashboard() {
               <button 
                 disabled={stats.listSize === 0}
                 onClick={() => setClearing({ type: 'watchlist', title: 'Clear My List?', count: stats.listSize })}
-                className="p-2 text-neutral-500 hover:text-red-400 disabled:opacity-30 disabled:hover:text-neutral-500 transition-colors bg-white/5 hover:bg-red-500/10 rounded-full"
+                className="p-2 text-neutral-500 hover:text-amber-400 disabled:opacity-30 disabled:hover:text-neutral-500 transition-colors bg-white/5 hover:bg-amber-500/10 rounded-full"
                 aria-label="Clear My List"
                 title="Clear My List"
               >
@@ -199,7 +199,7 @@ export default function ProfileDashboard() {
               {featureFlags.searchCard ? (<button onClick={() => { const { useSearchStore } = require("../../store/searchStore"); useSearchStore.getState().openSearch() }} className="text-sm font-medium hover:text-primary transition-colors">View all</button>) : (<Link href="/search" className="text-sm font-medium hover:text-primary transition-colors">View all</Link>)}
               <button 
                 onClick={() => setClearing({ type: 'search', title: 'Clear Search History?', count: 5 /* Mock count since search endpoint is stubbed */ })}
-                className="p-2 text-neutral-500 hover:text-red-400 transition-colors bg-white/5 hover:bg-red-500/10 rounded-full"
+                className="p-2 text-neutral-500 hover:text-amber-400 transition-colors bg-white/5 hover:bg-amber-500/10 rounded-full"
                 aria-label="Clear Search History"
                 title="Clear Search History"
               >
@@ -226,7 +226,7 @@ export default function ProfileDashboard() {
               <button 
                 disabled={stats.titlesWatched === 0}
                 onClick={() => setClearing({ type: 'watched', title: 'Clear Watched List?', count: stats.titlesWatched })}
-                className="p-2 text-neutral-500 hover:text-red-400 disabled:opacity-30 disabled:hover:text-neutral-500 transition-colors bg-white/5 hover:bg-red-500/10 rounded-full"
+                className="p-2 text-neutral-500 hover:text-amber-400 disabled:opacity-30 disabled:hover:text-neutral-500 transition-colors bg-white/5 hover:bg-amber-500/10 rounded-full"
                 aria-label="Clear Watched List"
                 title="Clear Watched List"
               >

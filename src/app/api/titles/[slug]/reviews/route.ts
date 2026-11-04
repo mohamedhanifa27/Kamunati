@@ -23,7 +23,14 @@ export async function GET(req: Request, props: { params: Promise<{ slug: string 
   const userId = session?.user?.id;
 
   try {
-    const media = await prisma.media.findUnique({ where: { id: params.slug } });
+    const media = await prisma.media.findFirst({
+      where: {
+        OR: [
+          { id: params.slug },
+          { slug: params.slug }
+        ]
+      }
+    });
     if (!media || !media.isPublished) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const whereClause: any = {
@@ -92,14 +99,18 @@ export async function GET(req: Request, props: { params: Promise<{ slug: string 
       _count: { rating: true }
     });
     const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let liveCount = 0;
+    let liveSum = 0;
     distributionRaw.forEach(d => {
+      liveCount += d._count.rating;
+      liveSum += d.rating * d._count.rating;
       distribution[d.rating] = d._count.rating;
     });
 
     return NextResponse.json({
       summary: {
-        count: media.reviewCount,
-        avg: media.reviewAvgRating
+        count: media.reviewCount || liveCount,
+        avg: media.reviewAvgRating || (liveCount > 0 ? Number((liveSum / liveCount).toFixed(1)) : 0)
       },
       distribution,
       reviews: filteredReviews.filter(r => r.userId !== userId),
@@ -119,7 +130,14 @@ export async function POST(req: Request, props: { params: Promise<{ slug: string
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
-    const media = await prisma.media.findUnique({ where: { id: params.slug } });
+    const media = await prisma.media.findFirst({
+      where: {
+        OR: [
+          { id: params.slug },
+          { slug: params.slug }
+        ]
+      }
+    });
     if (!media || !media.isPublished) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const activeBlock = await prisma.userRestriction.findFirst({

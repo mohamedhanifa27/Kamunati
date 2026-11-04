@@ -76,8 +76,10 @@ export function mapMediaItem(m: any) {
   return {
     id: m.id || m.media?.id,
     title: m.title || m.media?.title,
-    posterUrl: m.posterPath || m.backdropPath || m.media?.posterPath || m.media?.backdropPath || '/logo.svg',
-    backdropUrl: m.backdropPath || m.posterPath || m.media?.backdropPath || m.media?.posterPath,
+    posterUrl: m.posterUrl || m.posterPath || m.media?.posterPath || m.media?.posterUrl || m.backdropPath || m.media?.backdropPath || '/logo.svg',
+    posterPath: m.posterPath || m.posterUrl || m.media?.posterPath || m.media?.posterUrl || '/logo.svg',
+    backdropUrl: m.backdropUrl || m.backdropPath || m.media?.backdropPath || m.media?.backdropUrl || m.posterPath || m.media?.posterPath || '/logo.svg',
+    backdropPath: m.backdropPath || m.backdropUrl || m.media?.backdropPath || m.media?.backdropUrl || '/logo.svg',
     qualityBadge: m.infoHash || m.media?.infoHash ? 'HD' : undefined,
     overview: m.overview || m.media?.overview,
     // [RECTIFICATION:PIXEL_FONT_DESCRIPTION_AND_TITLE_LOGO]
@@ -88,6 +90,7 @@ export function mapMediaItem(m: any) {
     ambientPalette: ambientPalette || (m.media?.ambientPalette ? JSON.parse(m.media.ambientPalette) : undefined),
     category: m.category || m.media?.category,
     releaseYear: m.releaseYear || m.media?.releaseYear,
+    yearRange: m.yearRange || m.media?.yearRange,
     rating: m.rating || m.media?.rating,
     runtime: m.runtime || m.media?.runtime,
   };
@@ -97,7 +100,7 @@ export function mapMediaItem(m: any) {
  * Ensures default landing rows exist in the database.
  */
 export async function ensureDefaultLandingRows(prisma: PrismaClient) {
-  const count = await prisma.landingRow.count();
+  const count = await prisma.landingRow.count({ where: { type: { not: 'HERO_BANNER' } } });
   if (count === 0) {
     for (const def of DEFAULT_LANDING_ROWS) {
       await prisma.landingRow.create({

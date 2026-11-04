@@ -30,6 +30,7 @@ export interface MediaCardProps {
   metadata?: {
     category?: string | null;
     year?: number | null;
+    yearRange?: string | null;
     rating?: number | null;
     runtime?: number | null;
     genres?: string[];
@@ -58,6 +59,8 @@ export default function MediaCard({
   overview,
   logoUrl
 }: MediaCardProps) {
+  const targetImgSrc = variant === 'wide' ? (backdropUrl || posterUrl) : (posterUrl || backdropUrl);
+  const [currentSrc, setCurrentSrc] = useState(targetImgSrc);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [showBanner, setShowBanner] = useState(false);
@@ -68,6 +71,11 @@ export default function MediaCard({
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { motionLevel } = useThemeStore();
+
+  useEffect(() => {
+    setCurrentSrc(targetImgSrc);
+    setImageLoaded(false);
+  }, [targetImgSrc]);
   const { focus: ambientFocus, release: ambientRelease } = useAmbientFocus();
   const { tickHover, hapticSnap } = useInterfaceSounds();
 
@@ -199,7 +207,23 @@ export default function MediaCard({
         )}
         
         <img 
-          src={variant === 'wide' ? (backdropUrl || posterUrl) : posterUrl} 
+          ref={(el) => {
+            if (el && el.complete && el.naturalWidth > 0 && !imageLoaded) {
+              setImageLoaded(true);
+            }
+          }}
+          src={currentSrc || '/logo.svg'} 
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
+          onError={() => {
+            if (currentSrc !== backdropUrl && backdropUrl) {
+              setCurrentSrc(backdropUrl);
+            } else if (currentSrc !== '/logo.svg') {
+              setCurrentSrc('/logo.svg');
+            }
+            setImageLoaded(true);
+          }} 
           alt={title}
           onLoad={() => setImageLoaded(true)}
           className={`w-full h-full object-cover rounded-md transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}

@@ -1,8 +1,51 @@
 // [RECTIFICATION:SECURITY_CHECKS_ENHANCEMENT]
 import { FastifyInstance } from 'fastify';
-import { getEngine } from '../engine/torrentEngine';
+import { getEngine, getActiveEngineHashes } from '../engine/torrentEngine';
+import { getActiveStreamCount, getActiveStreamsMap } from './stream';
 
 export default async function statsRoutes(fastify: FastifyInstance) {
+  fastify.get('/api/v1/torrent/active', async (_request, reply) => {
+    const hashes = getActiveEngineHashes();
+    const activeStreamsMap = getActiveStreamsMap();
+    const totalActiveStreams = getActiveStreamCount();
+
+    let totalDownloadSpeed = 0;
+    let totalUploadSpeed = 0;
+    const torrents: Record<string, any> = {};
+
+    for (const h of hashes) {
+      try {
+        const engine = await getEngine(h);
+        const s = engine.stats;
+        const dSpeed = s?.downloadSpeed || 0;
+        const uSpeed = s?.uploadSpeed || 0;
+        totalDownloadSpeed += dSpeed;
+        totalUploadSpeed += uSpeed;
+
+        torrents[h.toLowerCase()] = {
+          infoHash: h,
+          activeStreams: activeStreamsMap[h.toLowerCase()] || 0,
+          activeSeeders: s?.activeSeeders || 0,
+          activeLeechers: s?.activeLeechers || 0,
+          peers: s?.peers || 0,
+          downloadSpeed: dSpeed,
+          uploadSpeed: uSpeed,
+          downloaded: s?.downloaded || 0,
+          uploaded: s?.uploaded || 0,
+          percentVerified: s?.percentVerified || 0
+        };
+      } catch {}
+    }
+
+    return reply.send({
+      activeTorrentsCount: hashes.length,
+      totalActiveStreams,
+      totalDownloadSpeed,
+      totalUploadSpeed,
+      torrents
+    });
+  });
+
   fastify.get('/api/v1/torrent/stats/:infoHash', async (request, reply) => {
     const { infoHash } = request.params as { infoHash: string };
 

@@ -25,15 +25,15 @@ vi.mock('torrent-stream', () => {
 
 describe('Torrent Engine (torrent-stream)', () => {
   it('should initialize and resolve a torrent-stream engine', async () => {
-    const engine = await getEngine('magnet:?xt=urn:btih:dummyhash123');
+    const engine = await getEngine('magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567');
     expect(engine).toBeDefined();
     expect(engine.files).toHaveLength(1);
     expect(engine.files[0].name).toBe('movie.mp4');
   });
 
   it('should reuse the same engine instance for the same infoHash', async () => {
-    const engine1 = await getEngine('magnet:?xt=urn:btih:singletonhash');
-    const engine2 = await getEngine('magnet:?xt=urn:btih:singletonhash');
+    const engine1 = await getEngine('magnet:?xt=urn:btih:1123456789abcdef0123456789abcdef01234567');
+    const engine2 = await getEngine('magnet:?xt=urn:btih:1123456789abcdef0123456789abcdef01234567');
     expect(engine1).toBe(engine2);
   });
 });

@@ -13,7 +13,11 @@ export async function GET(req: Request) {
     await ensureDefaultLandingRows(prisma);
 
     const rows = await prisma.landingRow.findMany({
-      where: { isEnabled: true },
+      where: {
+        isEnabled: true,
+        type: { not: 'HERO_BANNER' },
+        id: { not: 'hero_banner_config' },
+      },
       orderBy: { sortOrder: 'asc' }
     });
 

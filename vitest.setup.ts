@@ -1,3 +1,4 @@
+import React from 'react';
 import '@testing-library/jest-dom';
 import { vi } from 'vitest';
 
@@ -20,6 +21,19 @@ vi.mock('next/navigation', () => ({
   useParams() {
     return {};
   }
+}));
+
+// Mock next-view-transitions
+vi.mock('next-view-transitions', () => ({
+  Link: ({ children, href, ...props }: any) => React.createElement('a', { href, ...props }, children),
+  useTransitionRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  }),
 }));
 
 // Mock window.matchMedia for theme store

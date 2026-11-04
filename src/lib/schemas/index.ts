@@ -22,7 +22,7 @@ export type AmbientPalette = z.infer<typeof AmbientPaletteSchema>;
 
 // ─── TITLE / MEDIA ────────────────────────────────────────────────────────────
 
-export const TitleCategorySchema = z.enum(['MOVIE', 'TV_SERIES', 'ANIME']);
+export const TitleCategorySchema = z.enum(['MOVIE', 'TV_SERIES', 'ANIME', 'COLLECTION']);
 export type TitleCategory = z.infer<typeof TitleCategorySchema>;
 
 export const TitleSummarySchema = z.object({

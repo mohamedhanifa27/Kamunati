@@ -134,7 +134,7 @@ export function HaloProgress({
               className="-bottom-3 absolute h-10 w-32 blur-xl"
               style={{
                 background:
-                  "linear-gradient(90deg, #501A96, #108AC2, #501A96)",
+                  "rgba(255, 255, 255, 0.15)",
               }}
               transition={{
                 duration: reduceMotion ? 0.01 : 5.5,
@@ -173,7 +173,7 @@ export function HaloProgress({
               initial={false}
               style={{ 
                 willChange: reduceMotion ? undefined : "transform",
-                background: "linear-gradient(to right, #501A96, #108AC2)"
+                background: "rgba(255, 255, 255, 0.9)"
               }}
               transition={reduceMotion ? { duration: 0 } : { ...layoutSpring }}
             />

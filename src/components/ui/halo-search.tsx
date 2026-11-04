@@ -53,8 +53,8 @@ export function HaloSearch({
   )
 
   const liveGradientClass = gradientVariant === "violet" 
-    ? "halo-violet-live" 
-    : "halo-indigo-live"
+    ? "bg-white/20" 
+    : "bg-white/20"
 
   return (
     <div

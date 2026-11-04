@@ -37,7 +37,22 @@ export async function search(query: string, type: 'MOVIE' | 'SERIES') {
   }));
 }
 
-export async function fetchDetails(tmdbId: number, type: 'MOVIE' | 'SERIES') {
+export async function fetchDetails(tmdbId: number, type: 'MOVIE' | 'SERIES' | 'COLLECTION') {
+  if (type === 'COLLECTION') {
+    try {
+      const col = await fetchTmdb<any>(`/collection/${tmdbId}`);
+      return { ...col, is_collection: true };
+    } catch {
+      const mov = await fetchTmdb<any>(`/movie/${tmdbId}`, { append_to_response: 'credits,videos,reviews,release_dates,content_ratings' });
+      if (mov.belongs_to_collection?.id) {
+        try {
+          const col = await fetchTmdb<any>(`/collection/${mov.belongs_to_collection.id}`);
+          return { ...col, is_collection: true };
+        } catch {}
+      }
+      return mov;
+    }
+  }
   const endpoint = type === 'MOVIE' ? `/movie/${tmdbId}` : `/tv/${tmdbId}`;
   return await fetchTmdb<any>(endpoint, { append_to_response: 'credits,videos,reviews,release_dates,content_ratings' });
 }

@@ -138,7 +138,7 @@ export default function ReviewModerationTable({ mediaId }: { mediaId?: string })
         )}
 
         {reviews.map(review => (
-          <div key={review.id} className={`p-4 md:p-6 bg-black/40 border ${review._count.reports > 0 ? 'border-red-500/50' : 'border-white/10'} rounded-xl transition-all`}>
+          <div key={review.id} className={`p-4 md:p-6 bg-black/40 border ${review._count.reports > 0 ? 'border-amber-500/50' : 'border-white/10'} rounded-xl transition-all`}>
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div className="flex-1 space-y-3">
                 <div className="flex items-center flex-wrap gap-3">
@@ -173,8 +173,8 @@ export default function ReviewModerationTable({ mediaId }: { mediaId?: string })
                       rows={4}
                     />
                     <div className="flex gap-2">
-                      <button onClick={() => handleEditSave(review.id)} className="px-4 py-1.5 bg-primary text-white text-sm rounded-lg hover:bg-primary-hover">Save</button>
-                      <button onClick={() => setEditingId(null)} className="px-4 py-1.5 bg-white/10 text-white text-sm rounded-lg hover:bg-white/20">Cancel</button>
+                      <button onClick={() => handleEditSave(review.id)} className="px-4 py-1.5 bg-white hover:bg-neutral-200 text-black font-semibold text-xs rounded-full transition-all active:scale-95 shadow-sm">Save</button>
+                      <button onClick={() => setEditingId(null)} className="px-4 py-1.5 bg-white/10 text-white text-xs rounded-full hover:bg-white/20 transition-all">Cancel</button>
                     </div>
                   </div>
                 ) : (
@@ -186,7 +186,7 @@ export default function ReviewModerationTable({ mediaId }: { mediaId?: string })
 
                 {review._count.reports > 0 && (
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 inline-flex px-2 py-1 rounded border border-red-500/20">
+                    <div className="flex items-center gap-2 text-xs text-amber-400 bg-amber-500/10 inline-flex px-2 py-1 rounded-full border border-amber-500/20">
                       <AlertCircle size={14} /> {review._count.reports} Flag Reports
                     </div>
                     <button onClick={() => fetchReports(review.id)} className="text-xs text-white/50 hover:text-white underline block mt-2">View Reports</button>
@@ -198,34 +198,34 @@ export default function ReviewModerationTable({ mediaId }: { mediaId?: string })
               <div className="flex md:flex-col gap-2 shrink-0 border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-4">
                 {review.status === 'VISIBLE' ? (
                   <>
-                    <button onClick={() => updateReview(review.id, { status: 'HIDDEN' })} className="flex items-center gap-2 text-xs font-medium text-white/70 hover:text-white transition-colors p-2 rounded hover:bg-white/5">
+                    <button onClick={() => updateReview(review.id, { status: 'HIDDEN' })} className="flex items-center gap-2 text-xs font-medium text-white/70 hover:text-white transition-colors p-2 rounded-full hover:bg-white/5">
                       <EyeOff size={16} /> Hide
                     </button>
-                    <button onClick={() => updateReview(review.id, { status: 'REMOVED' })} className="flex items-center gap-2 text-xs font-medium text-red-400 hover:text-red-300 transition-colors p-2 rounded hover:bg-red-500/10">
+                    <button onClick={() => updateReview(review.id, { status: 'REMOVED' })} className="flex items-center gap-2 text-xs font-medium text-white/60 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10">
                       <Shield size={16} /> Remove (Violation)
                     </button>
                   </>
                 ) : (
-                  <button onClick={() => updateReview(review.id, { status: 'VISIBLE' })} className="flex items-center gap-2 text-xs font-medium text-green-400 hover:text-green-300 transition-colors p-2 rounded hover:bg-green-500/10">
+                  <button onClick={() => updateReview(review.id, { status: 'VISIBLE' })} className="flex items-center gap-2 text-xs font-medium text-green-400 hover:text-green-300 transition-colors p-2 rounded-full hover:bg-green-500/10">
                     <Eye size={16} /> Restore to Visible
                   </button>
                 )}
                 
                 <button 
                   onClick={() => { setEditBody(review.body); setEditingId(review.id); }}
-                  className="flex items-center gap-2 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors p-2 rounded hover:bg-blue-500/10"
+                  className="flex items-center gap-2 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors p-2 rounded-full hover:bg-blue-500/10"
                 >
                   <Edit3 size={16} /> Edit Text
                 </button>
                 
                 <button 
                   onClick={() => updateReview(review.id, { isPinned: !review.isPinned })}
-                  className={`flex items-center gap-2 text-xs font-medium transition-colors p-2 rounded hover:bg-white/5 ${review.isPinned ? 'text-primary' : 'text-white/70 hover:text-white'}`}
+                  className={`flex items-center gap-2 text-xs font-medium transition-colors p-2 rounded-full hover:bg-white/5 ${review.isPinned ? 'text-primary' : 'text-white/70 hover:text-white'}`}
                 >
                   <Pin size={16} /> {review.isPinned ? 'Unpin' : 'Pin to Top'}
                 </button>
                 
-                <button onClick={() => deleteReview(review.id)} className="flex items-center gap-2 text-xs font-medium text-white/30 hover:text-red-400 transition-colors p-2 rounded hover:bg-red-500/10 mt-auto">
+                <button onClick={() => deleteReview(review.id)} className="flex items-center gap-2 text-xs font-medium text-white/40 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10 mt-auto">
                   <Trash2 size={16} /> Hard Delete
                 </button>
               </div>
@@ -237,7 +237,7 @@ export default function ReviewModerationTable({ mediaId }: { mediaId?: string })
       {/* Reports Modal */}
       {viewingReportsId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-neutral-900 border border-white/10 rounded-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh]">
+          <div className="bg-neutral-900 border border-white/10 rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh]">
             <div className="p-4 border-b border-white/10 flex justify-between items-center">
               <h3 className="font-bold text-white">Review Reports</h3>
               <button onClick={() => setViewingReportsId(null)} className="text-white/50 hover:text-white"><X size={20} /></button>
@@ -261,10 +261,10 @@ export default function ReviewModerationTable({ mediaId }: { mediaId?: string })
                     </div>
                     {report.status === 'OPEN' && (
                       <div className="flex flex-col gap-2 shrink-0">
-                        <button onClick={() => resolveReport(report.id, 'RESOLVED')} className="text-xs bg-green-500/20 hover:bg-green-500/30 text-green-400 px-3 py-1.5 rounded flex items-center justify-center gap-1">
+                        <button onClick={() => resolveReport(report.id, 'RESOLVED')} className="text-xs bg-green-500/20 hover:bg-green-500/30 text-green-400 px-3.5 py-1.5 rounded-full flex items-center justify-center gap-1">
                           <CheckCircle size={14}/> Resolve
                         </button>
-                        <button onClick={() => resolveReport(report.id, 'REJECTED')} className="text-xs bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded flex items-center justify-center gap-1">
+                        <button onClick={() => resolveReport(report.id, 'REJECTED')} className="text-xs bg-white/10 hover:bg-white/20 text-white px-3.5 py-1.5 rounded-full flex items-center justify-center gap-1">
                           <X size={14}/> Reject
                         </button>
                       </div>

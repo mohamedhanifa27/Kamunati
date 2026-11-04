@@ -1,16 +1,18 @@
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+
 const prisma = new PrismaClient();
 
 async function main() {
-  const adminEmail = 'admin@example.com';
-  
+  const adminEmail = 'admin@kamunati.com';
   const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
   
   if (!existingAdmin) {
+    const passwordHash = await bcrypt.hash('admin123', 10);
     await prisma.user.create({
       data: {
         email: adminEmail,
-        passwordHash: 'dummy_hash_change_in_production', // In real app, bcrypt hash this
+        passwordHash,
         role: 'ADMIN',
         preferences: JSON.stringify({
           theme: 'dark',
@@ -18,9 +20,26 @@ async function main() {
         })
       }
     });
-    console.log('Created admin user: admin@example.com');
+    console.log('Created admin user: admin@kamunati.com (password: admin123)');
   } else {
     console.log('Admin user already exists');
+  }
+
+  const userEmail = 'testerprime@kamunati.com';
+  const existingUser = await prisma.user.findUnique({ where: { email: userEmail } });
+  if (!existingUser) {
+    const userHash = await bcrypt.hash('tester123', 10);
+    await prisma.user.create({
+      data: {
+        email: userEmail,
+        passwordHash: userHash,
+        role: 'USER',
+        preferences: JSON.stringify({
+          displayName: 'Tester Prime'
+        })
+      }
+    });
+    console.log('Created test user: testerprime@kamunati.com (password: tester123)');
   }
 }
 

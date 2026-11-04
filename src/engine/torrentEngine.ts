@@ -129,8 +129,8 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
 
     return new Promise<EngineInstance>((resolve, reject) => {
       const engine = torrentStream(torrentInput, {
-      connections: 80,
-      uploads: 2,
+      connections: 100,
+      uploads: 10,
       tmp: './tmp',
       dht: true,
       verify: false,
@@ -191,24 +191,28 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
       let instance: EngineInstance;
 
       // [RECTIFICATION:MEDIA_PLAYBACK_TILL_END_AND_MULTI_FILE]
-      // Pre-fetch container head (first 16 pieces) and cues/moov trailer (last 10 pieces) for any target file.
-      // This ensures seamless container parsing, fast seek index discovery, and eliminates stalling near end.
+      // Pre-fetch container head (first 16 pieces) and cues/moov trailer for any target file.
+      // Focusing critical priority strictly on the first 2 pieces avoids bandwidth fragmentation
+      // and ensures the initial piece finishes downloading within seconds.
       const prioritizeFile = (targetFile: any) => {
         if (!targetFile || !pieceLength || totalPieces <= 0) return;
         const fileOffset = (typeof targetFile.offset === 'number') ? targetFile.offset : 0;
         const fileStartPiece = Math.floor(fileOffset / pieceLength);
         const fileEndPiece = Math.min(Math.floor((fileOffset + targetFile.length - 1) / pieceLength), totalPieces - 1);
 
-        // 1. First 16 pieces for container headers / initial playback
-        const headEnd = Math.min(fileStartPiece + 15, fileEndPiece);
+        // 1. Immediate piece(s) at start of file marked critical so initial playback starts immediately
+        const immediateHead = Math.min(fileStartPiece + 1, fileEndPiece);
         if (typeof (engine as any).critical === 'function') {
-          (engine as any).critical(fileStartPiece, Math.min(8, headEnd - fileStartPiece + 1));
+          (engine as any).critical(fileStartPiece, immediateHead - fileStartPiece + 1);
         }
+
+        // 2. Head lookahead window (first 16 pieces) selected with high priority
+        const headEnd = Math.min(fileStartPiece + 15, fileEndPiece);
         engine.select(fileStartPiece, headEnd, 2);
 
-        // 2. Last 10 pieces for cues/index and trailer metadata
-        if (fileEndPiece > fileStartPiece + 16) {
-          const tailStart = Math.max(fileStartPiece, fileEndPiece - 9);
+        // 3. Tail pieces (last 3 pieces) for cues/index and trailer metadata (e.g. moov atom)
+        if (fileEndPiece > fileStartPiece + 4) {
+          const tailStart = Math.max(fileStartPiece + 2, fileEndPiece - 2);
           if (typeof (engine as any).critical === 'function') {
             (engine as any).critical(tailStart, fileEndPiece - tailStart + 1);
           }
@@ -329,8 +333,8 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
           const lookaheadPieces = Math.max(50, Math.ceil((90 * 1024 * 1024) / pieceLength));
           const endPiece = Math.min(targetPiece + lookaheadPieces, fileEndPiece);
 
-          // Mark immediate upcoming pieces (next 12 pieces) as critical for zero-latency playback
-          const immediateCritical = Math.min(12, fileEndPiece - targetPiece + 1);
+          // Mark immediate upcoming pieces (next 3 pieces) as critical for responsive playback without swarm saturation
+          const immediateCritical = Math.min(3, fileEndPiece - targetPiece + 1);
           if (typeof (engine as any).critical === 'function') {
             (engine as any).critical(targetPiece, immediateCritical);
           }
@@ -352,11 +356,19 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
               from: targetPiece,
               to: endPiece,
               offset: 0,
-              priority: 2, // High priority above background selections
+              priority: 1, // Sequential lookahead priority
               notify: () => {},
               _isSlidingWindow: true
             };
-            engine.selection.unshift(slidingEntry);
+            engine.selection.push(slidingEntry);
+          }
+
+          // Anchor tail pieces until verified so container metadata/moov atom never starves
+          if (fileEndPiece > fileStartPiece + 4 && engine.bitfield && !engine.bitfield.get(fileEndPiece)) {
+            const tailStart = Math.max(fileStartPiece + 2, fileEndPiece - 2);
+            if (typeof (engine as any).critical === 'function') {
+              (engine as any).critical(tailStart, fileEndPiece - tailStart + 1);
+            }
           }
 
           // Wake up swarm wires immediately so new piece requests are dispatched without delay

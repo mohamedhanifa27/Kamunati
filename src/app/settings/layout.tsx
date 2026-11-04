@@ -81,7 +81,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
         <div className="mt-8 px-4 pt-8 border-t border-white/10 space-y-2">
           <button 
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors border border-transparent hover:border-red-500/20 font-medium"
+            className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors border border-white/10 font-medium"
           >
             <LogOut size={20} />
             Log out
@@ -93,7 +93,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 await signOut({ callbackUrl: '/login' });
               }
             }}
-            className="w-full text-center text-sm text-neutral-500 hover:text-red-400 transition-colors py-2"
+            className="w-full text-center text-sm text-neutral-400 hover:text-white transition-colors py-2 rounded-full hover:bg-white/5"
           >
             Log out of all devices
           </button>

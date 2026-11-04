@@ -693,13 +693,13 @@ export default function VlcEffectsModal({
                             onJumpToBookmark(bm.timeSec);
                             onClose();
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white text-xs font-medium flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-medium flex items-center gap-1 transition-colors"
                         >
                           <Play size={12} fill="currentColor" /> Jump
                         </button>
                         <button
                           onClick={() => onRemoveBookmark(bm.id)}
-                          className="p-1 rounded-lg text-neutral-400 hover:text-red-400 transition-colors"
+                          className="p-1.5 rounded-full text-neutral-400 hover:text-amber-400 transition-colors"
                           title="Delete Bookmark"
                         >
                           <Trash2 size={14} />

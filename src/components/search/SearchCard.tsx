@@ -288,7 +288,7 @@ export function SearchCard() {
                             </div>
                             <div>
                               <p className="font-medium text-white">{r.title}</p>
-                              <p className="text-sm text-neutral-400">{r.releaseYear} • {r.category?.replace('_', ' ')}</p>
+                              <p className="text-sm text-neutral-400">{r.category === 'COLLECTION' && r.yearRange ? r.yearRange : r.releaseYear} • {r.category?.replace('_', ' ')}</p>
                             </div>
                           </div>
                         )

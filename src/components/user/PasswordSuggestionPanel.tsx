@@ -93,10 +93,10 @@ export function PasswordSuggestionPanel({ onSelect }: { onSelect: (password: str
       <div className="flex justify-between items-center mb-2">
         <h3 className="font-heading font-bold text-lg">Strong Suggestions</h3>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setShowValues(!showValues)} className="p-1.5 text-neutral-400 hover:text-white bg-white/5 rounded-lg transition-colors">
+          <button type="button" onClick={() => setShowValues(!showValues)} className="p-1.5 text-neutral-400 hover:text-white bg-white/5 rounded-full transition-colors">
             {showValues ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
-          <button type="button" onClick={generateAll} className="p-1.5 text-neutral-400 hover:text-white bg-white/5 rounded-lg transition-colors" title="Regenerate">
+          <button type="button" onClick={generateAll} className="p-1.5 text-neutral-400 hover:text-white bg-white/5 rounded-full transition-colors" title="Regenerate">
             <RefreshCw size={16} />
           </button>
         </div>
@@ -115,14 +115,14 @@ export function PasswordSuggestionPanel({ onSelect }: { onSelect: (password: str
             <button 
               type="button" 
               onClick={() => onSelect(s.pass)}
-              className="flex-1 py-1.5 bg-primary hover:bg-primary/80 text-white rounded-lg text-sm font-medium transition-colors"
+              className="flex-1 py-1.5 bg-white text-black hover:bg-white/90 rounded-full text-sm font-medium transition-colors"
             >
               Use this
             </button>
             <button 
               type="button" 
               onClick={() => handleCopy(s.pass, idx)}
-              className="flex-1 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
+              className="flex-1 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-full text-sm font-medium transition-colors flex items-center justify-center gap-2"
             >
               {copiedIndex === idx ? <Check size={14} className="text-green-400" /> : <Copy size={14} />}
               {copiedIndex === idx ? 'Copied' : 'Copy'}

@@ -122,13 +122,13 @@ export function HaloDropzone({
               transition={{ duration: 0.3 }}
               className="absolute inset-0 -z-10"
               style={{
-                background: "linear-gradient(135deg, rgba(80,26,150,0.15) 0%, rgba(16,138,194,0.15) 100%)",
+                background: "rgba(255, 255, 255, 0.05)",
               }}
             >
               <div
-                className="absolute inset-0 halo-violet-live opacity-50 blur-xl mix-blend-screen"
+                className="absolute inset-0 opacity-50 blur-xl"
                 style={{
-                  background: "linear-gradient(90deg, #501A96, #108AC2, #501A96)",
+                  background: "rgba(255, 255, 255, 0.05)",
                   backgroundSize: "200% 100%",
                 }}
               />

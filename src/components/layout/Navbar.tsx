@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { Search, Bell, User, Palette, ChevronDown } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Search, User, ChevronDown } from "lucide-react";
 import { Link } from "next-view-transitions";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useThemeStore } from "../../store/themeStore";
 import { HaloTabs, HaloTabsList, HaloTabsTrigger, HaloTabsIndicator } from "../ui/halo-tabs";
 
 const GENRES = [
@@ -17,7 +16,6 @@ export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { motionLevel } = useThemeStore();
   const [hoveredPath, setHoveredPath] = useState<string | null>(null);
   const [showCategories, setShowCategories] = useState(false);
   
@@ -44,29 +42,26 @@ export default function Navbar() {
   return (
     <>
       <header className={`fixed top-0 w-full z-[40] transition-colors duration-300 ${isScrolled ? "bg-bg" : "bg-gradient-to-b from-black/80 to-transparent"}`}>
-        <div className="flex items-center justify-between px-8 md:px-16 py-4">
+        <div className="flex items-center justify-between px-6 sm:px-8 md:px-16 py-4">
           <div className="flex items-center space-x-8">
             <Link href="/">
               <img src="/logo.svg" alt="Kamunati Logo" className="h-8 md:h-10 object-contain drop-shadow-md" style={{ border: "none", outline: "none" }} />
             </Link>
           </div>
           
-          <div className="flex items-center space-x-6 text-text relative z-[70]">
-            <Link href="/search" className="hover:text-primary transition focus:outline-none">
+          <div className="flex items-center space-x-4 md:space-x-6 text-text relative z-[70]">
+            <Link href="/search" className="hover:text-primary transition focus:outline-none" title="Search" aria-label="Search">
               <Search size={20} />
-            </Link>
-            <Link href="/settings/appearance" className="hover:text-primary transition focus:outline-none hidden sm:block">
-              <Palette size={20} />
             </Link>
             
             <button 
               onClick={() => signOut({ callbackUrl: "/login" })}
-              className="text-xs font-medium text-text-muted hover:text-white transition px-2 py-1 bg-white/5 rounded-md"
+              className="text-xs font-medium text-text-muted hover:text-white transition px-3 py-1.5 bg-white/5 rounded-full border border-white/5 hover:bg-white/10"
             >
               Sign out
             </button>
 
-            <Link href="/profiles" className="flex items-center space-x-2 cursor-pointer hover:text-primary transition bg-white/10 p-1.5 rounded-full">
+            <Link href="/profiles" className="flex items-center space-x-2 cursor-pointer hover:text-primary transition bg-white/10 p-1.5 rounded-full" title="Profile" aria-label="User Profile">
               <User size={18} />
             </Link>
           </div>
@@ -74,9 +69,7 @@ export default function Navbar() {
       </header>
 
       {/* Interactive Glass Pill Nav */}
-      <div 
-        className="fixed top-4 left-1/2 -translate-x-1/2 z-[60]"
-      >
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60]">
         <nav 
           aria-label="Category Navigation" 
           className="flex items-center bg-black/40 backdrop-blur-xl border border-white/10 rounded-full shadow-lg p-1 relative"
@@ -109,7 +102,6 @@ export default function Navbar() {
                 
                 {/* Glass Dropdown Modal */}
                 <AnimatePresence>
-                  {/* [RECTIFICATION:IMPROVE_ANIMATIONS] Origin-aware smooth popover entrance */}
                   {showCategories && (
                     <motion.div
                       initial={{ opacity: 0, y: 8, scale: 0.96 }}
@@ -124,7 +116,7 @@ export default function Navbar() {
                           key={genre} 
                           href={`/search?q=${genre}`}
                           onClick={() => setShowCategories(false)}
-                          className="px-3 py-2 text-sm text-neutral-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors text-center"
+                          className="px-3 py-2 text-sm text-neutral-300 hover:text-white hover:bg-white/10 rounded-full transition-colors text-center"
                         >
                           {genre}
                         </Link>

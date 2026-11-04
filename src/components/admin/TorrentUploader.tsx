@@ -25,7 +25,7 @@ export default function TorrentUploader({ onParsed }: TorrentUploaderProps) {
     setError(null);
     try {
       // Hitting the engine route to inspect the magnet link
-      const res = await fetch(`http://localhost:8080/api/v1/torrent/inspect?magnet=${encodeURIComponent(uri)}`);
+      const res = await fetch(`/api/v1/torrent/inspect?magnet=${encodeURIComponent(uri)}`);
       if (!res.ok) throw new Error('Failed to parse torrent via DHT.');
       
       const data = await res.json();
@@ -131,7 +131,7 @@ export default function TorrentUploader({ onParsed }: TorrentUploaderProps) {
       </div>
 
       {error && (
-        <div className="mt-6 bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-lg flex items-start gap-3">
+        <div className="mt-6 bg-amber-500/10 border border-amber-500/20 text-amber-400 p-4 rounded-2xl flex items-start gap-3">
           <AlertCircle size={20} className="shrink-0 mt-0.5" />
           <p className="text-sm">{error}</p>
         </div>

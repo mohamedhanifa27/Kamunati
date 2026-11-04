@@ -2,14 +2,16 @@ import { z } from 'zod';
 
 export const importTmdbSchema = z.object({
   tmdbId: z.number().int().positive(),
-  type: z.enum(['MOVIE', 'SERIES']),
+  type: z.enum(['MOVIE', 'SERIES', 'COLLECTION']),
+  category: z.enum(['MOVIE', 'TV_SERIES', 'ANIME', 'COLLECTION']).optional(),
   isPublished: z.boolean().optional().default(false),
 });
 
 export const manualMediaSchema = z.object({
   title: z.string().min(1),
   originalTitle: z.string().optional(),
-  type: z.enum(['MOVIE', 'SERIES']),
+  type: z.enum(['MOVIE', 'SERIES', 'COLLECTION']),
+  category: z.enum(['MOVIE', 'TV_SERIES', 'ANIME', 'COLLECTION']).optional(),
   slug: z.string().min(1),
   overview: z.string().optional(),
   tagline: z.string().optional(),

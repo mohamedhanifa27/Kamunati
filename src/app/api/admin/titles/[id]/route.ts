@@ -22,6 +22,7 @@ export async function PATCH(req: Request, props: { params: Promise<{ id: string 
       const parsed = parseInt(body.releaseYear);
       updateData.releaseYear = isNaN(parsed) ? null : parsed;
     }
+    if (body.yearRange !== undefined) updateData.yearRange = body.yearRange;
     if (body.runtime !== undefined) {
       const parsed = parseInt(body.runtime);
       updateData.runtime = isNaN(parsed) ? null : parsed;

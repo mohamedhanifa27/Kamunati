@@ -7,6 +7,12 @@ const nextConfig = {
     buildActivity: false,
     appIsrStatus: false
   },
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'image.tmdb.org' },
+      { protocol: 'https', hostname: 'via.placeholder.com' }
+    ]
+  },
   async redirects() {
     return [
       {

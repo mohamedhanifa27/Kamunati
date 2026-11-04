@@ -59,6 +59,7 @@ model Media {
   posterPath              String?
   backdropPath            String?
   releaseYear             Int?
+  yearRange               String?
   runtime                 Int?
   maturityRating          String?
   rating                  Float?

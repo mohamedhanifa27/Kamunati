@@ -8,6 +8,44 @@ import * as fs from 'fs';
 import * as path from 'path';
 const mime = require('mime-types');
 
+export const activeStreamsByHash = new Map<string, number>();
+
+export function incrementActiveStream(infoHash: string) {
+  if (!infoHash) return;
+  const key = infoHash.toLowerCase();
+  activeStreamsByHash.set(key, (activeStreamsByHash.get(key) || 0) + 1);
+}
+
+export function decrementActiveStream(infoHash: string) {
+  if (!infoHash) return;
+  const key = infoHash.toLowerCase();
+  const current = activeStreamsByHash.get(key) || 0;
+  if (current <= 1) {
+    activeStreamsByHash.delete(key);
+  } else {
+    activeStreamsByHash.set(key, current - 1);
+  }
+}
+
+export function getActiveStreamCount(infoHash?: string): number {
+  if (infoHash) {
+    return activeStreamsByHash.get(infoHash.toLowerCase()) || 0;
+  }
+  let total = 0;
+  for (const count of activeStreamsByHash.values()) {
+    total += count;
+  }
+  return total;
+}
+
+export function getActiveStreamsMap(): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const [k, v] of activeStreamsByHash.entries()) {
+    result[k] = v;
+  }
+  return result;
+}
+
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.hevc', '.h265', '.h264', '.webm', '.avi', '.ts', '.m4v', '.mov'];
 
 function isVideo(fileName?: string, length?: number): boolean {
@@ -232,7 +270,8 @@ export default async function streamRoutes(fastify: FastifyInstance) {
         engine.prioritizeFile(file);
       }
     } catch (err: any) {
-      (fastify.log as any).warn('getEngine error in play route: ' + err.message);
+      (fastify.log as any).error('getEngine error in play route: ' + err.message);
+      return reply.status(500).send({ error: 'Failed to initialize torrent: ' + err.message });
     }
 
     const isExplicitTranscode = transcode === 'true' || transcode === '1';
@@ -294,9 +333,10 @@ export default async function streamRoutes(fastify: FastifyInstance) {
       );
     }
 
+    const probeLimit = (cachedProbe || diskPath) ? '1000000' : '2000000';
     inputArgs.push(
-      '-analyzeduration', '3000000',
-      '-probesize', '3000000',
+      '-analyzeduration', probeLimit,
+      '-probesize', probeLimit,
       '-i', inputTarget,
       '-map', videoMap
     );
@@ -316,6 +356,7 @@ export default async function streamRoutes(fastify: FastifyInstance) {
       args.push(
         '-c:v', 'libx264',
         '-preset', 'ultrafast',
+        '-tune', 'zerolatency',
         '-crf', '24',
         '-vf', "scale=-2:'min(720,ih)'",
         '-b:v', '2500k',
@@ -338,9 +379,11 @@ export default async function streamRoutes(fastify: FastifyInstance) {
       'pipe:1'
     );
 
-    reply.header('Content-Type', 'video/mp4');
-    reply.header('Accept-Ranges', 'bytes');
-    reply.header('Transfer-Encoding', 'chunked');
+    reply.raw.writeHead(200, {
+      'Content-Type': 'video/mp4',
+      'Accept-Ranges': 'none',
+      'Access-Control-Allow-Origin': '*'
+    });
     
     const ffmpegPath = require('ffmpeg-static');
     const ffmpeg = spawn(ffmpegPath, args);
@@ -360,11 +403,23 @@ export default async function streamRoutes(fastify: FastifyInstance) {
       (fastify.log as any).error(e, 'ffmpeg spawn error');
     });
 
-    request.raw.on('close', () => {
-      try { ffmpeg.kill('SIGKILL'); } catch {}
-    });
+    let cleanedUp = false;
+    const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      decrementActiveStream(engine.infoHash);
+      try { ffmpeg.kill(); } catch {}
+    };
 
-    return reply.send(ffmpeg.stdout);
+    incrementActiveStream(engine.infoHash);
+    ffmpeg.stdout.pipe(reply.raw);
+
+    request.raw.once('close', cleanup);
+    reply.raw.once('finish', cleanup);
+    reply.raw.once('close', cleanup);
+    ffmpeg.once('error', cleanup);
+
+    return reply;
   });
 
   fastify.get('/api/v1/stream/:infoHashOrMagnet/subtitle', async (request, reply) => {
@@ -509,7 +564,14 @@ export default async function streamRoutes(fastify: FastifyInstance) {
     }
     const { fileIndex } = request.query as { fileIndex?: string };
     
-    const engine = await getEngine(infoHashOrMagnet);
+    let engine: any;
+    try {
+      engine = await getEngine(infoHashOrMagnet);
+    } catch (err: any) {
+      (fastify.log as any).error('getEngine error in stream route: ' + err.message);
+      return reply.status(500).send({ error: 'Failed to initialize torrent: ' + err.message });
+    }
+
     const { file, index: fIdx } = resolveTargetFile(engine, fileIndex);
     if (!file) {
       return reply.status(404).send({ error: 'No files in torrent' });
@@ -527,10 +589,32 @@ export default async function streamRoutes(fastify: FastifyInstance) {
     const range = request.headers.range;
     if (!range) {
       if (!diskPath) engine.setStreamPosition?.(0, file);
-      reply.header('Content-Length', file.length);
-      reply.header('Content-Type', contentType);
-      reply.header('Accept-Ranges', 'bytes');
-      return reply.send(diskPath ? fs.createReadStream(diskPath) : file.createReadStream());
+      reply.raw.writeHead(200, {
+        'Content-Length': file.length,
+        'Content-Type': contentType,
+        'Accept-Ranges': 'bytes',
+        'Access-Control-Allow-Origin': '*'
+      });
+      const stream = diskPath ? fs.createReadStream(diskPath) : file.createReadStream();
+      stream.on('error', (err: any) => {
+        (fastify.log as any).error(err, 'Torrent stream read error');
+        if (!reply.raw.destroyed) reply.raw.destroy();
+      });
+      let cleanedUp = false;
+      const cleanup = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        decrementActiveStream(engine.infoHash);
+        try { stream.destroy?.(); } catch {}
+      };
+
+      incrementActiveStream(engine.infoHash);
+      stream.pipe(reply.raw);
+      request.raw.once('close', cleanup);
+      reply.raw.once('finish', cleanup);
+      reply.raw.once('close', cleanup);
+      stream.once('error', cleanup);
+      return reply;
     }
 
     const parts = range.replace(/bytes=/, "").split("-");
@@ -540,14 +624,35 @@ export default async function streamRoutes(fastify: FastifyInstance) {
 
     if (!diskPath) engine.setStreamPosition?.(start, file);
 
-    reply.code(206);
-    reply.header('Content-Range', `bytes ${start}-${end}/${file.length}`);
-    reply.header('Accept-Ranges', 'bytes');
-    reply.header('Content-Length', chunksize);
-    reply.header('Content-Type', contentType);
+    reply.raw.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${file.length}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunksize,
+      'Content-Type': contentType,
+      'Access-Control-Allow-Origin': '*'
+    });
 
     const stream = diskPath ? fs.createReadStream(diskPath, { start, end }) : file.createReadStream({ start, end });
-    return reply.send(stream);
+    stream.on('error', (err: any) => {
+      (fastify.log as any).error(err, 'Torrent stream range read error');
+      if (!reply.raw.destroyed) reply.raw.destroy();
+    });
+
+    let cleanedUpRange = false;
+    const cleanupRange = () => {
+      if (cleanedUpRange) return;
+      cleanedUpRange = true;
+      decrementActiveStream(engine.infoHash);
+      try { stream.destroy?.(); } catch {}
+    };
+
+    incrementActiveStream(engine.infoHash);
+    stream.pipe(reply.raw);
+    request.raw.once('close', cleanupRange);
+    reply.raw.once('finish', cleanupRange);
+    reply.raw.once('close', cleanupRange);
+    stream.once('error', cleanupRange);
+    return reply;
   });
 
   fastify.get('/api/v1/stream/:infoHashOrMagnet/stats', async (request, reply) => {

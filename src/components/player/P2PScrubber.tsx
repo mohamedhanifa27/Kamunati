@@ -135,7 +135,7 @@ export default function P2PScrubber({ currentTime, duration, isBuffering, p2pPie
 
         {/* Progress Gradient with Frosted Accent */}
         <div 
-          className="absolute inset-y-0 left-0 z-10 rounded-sm bg-gradient-to-r from-[#501A96] to-[#108AC2] backdrop-blur-md shadow-[0_0_8px_rgba(16,138,194,0.4)]"
+          className="absolute inset-y-0 left-0 z-10 rounded-sm bg-white shadow-[0_0_8px_rgba(255,255,255,0.4)]"
           style={{ width: `${finalValue}%` }}
         >
           {/* Thumb */}

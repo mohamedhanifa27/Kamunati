@@ -103,7 +103,7 @@ export default function MergeDuplicatesModal() {
           setIsOpen(true);
           fetchDuplicates();
         }}
-        className="relative bg-white/5 hover:bg-white/10 text-white border border-white/15 px-4 py-2.5 rounded-lg font-medium flex items-center gap-2 transition-all hover:border-white/30"
+        className="relative bg-white/[0.04] hover:bg-white/[0.08] text-white border border-white/[0.08] px-4 py-2.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all duration-150 active:scale-95"
         title="Find and merge media sharing the same TMDB ID or title"
       >
         <GitMerge size={17} className="text-primary" />
@@ -118,7 +118,7 @@ export default function MergeDuplicatesModal() {
       {/* Modal Dialog */}
       {isOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121118] border border-white/15 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-neutral-900/95 border border-white/10 rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="p-6 border-b border-white/10 flex items-center justify-between">
               <div>
@@ -204,6 +204,7 @@ export default function MergeDuplicatesModal() {
                             <img
                               src={group.primary.posterPath}
                               alt={group.primary.title}
+                              referrerPolicy="no-referrer"
                               className="w-10 h-14 object-cover rounded border border-white/10 shrink-0"
                             />
                           ) : (
@@ -245,7 +246,7 @@ export default function MergeDuplicatesModal() {
                                   {dup.torrentCount} torrent(s) will be transferred
                                 </span>
                               </div>
-                              <span className="text-[10px] text-red-400/80 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20 shrink-0">
+                              <span className="text-[10px] text-amber-400/90 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 shrink-0">
                                 Will be removed
                               </span>
                             </div>

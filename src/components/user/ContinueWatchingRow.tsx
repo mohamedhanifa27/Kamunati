@@ -77,7 +77,33 @@ export default function ContinueWatchingRow({ items }: ContinueWatchingRowProps)
   };
 
   useEffect(() => {
+    const el = rowRef.current;
+    if (!el) return;
+
+    const handleNativeWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 0) return;
+
+      if (e.deltaY !== 0) {
+        const scrollingRight = e.deltaY > 0;
+        const canScroll = scrollingRight 
+          ? el.scrollLeft < maxScroll - 1 
+          : el.scrollLeft > 1;
+
+        if (canScroll) {
+          e.preventDefault();
+          const delta = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY * 2.2), 350);
+          el.scrollBy({ left: delta, behavior: 'auto' });
+        }
+      }
+    };
+
+    el.addEventListener('wheel', handleNativeWheel, { passive: false });
+
     return () => {
+      el.removeEventListener('wheel', handleNativeWheel);
       isScrolling.current = false;
       if (scrollRaf.current) cancelAnimationFrame(scrollRaf.current);
       if (scrollTimeout.current) clearTimeout(scrollTimeout.current);
@@ -102,7 +128,8 @@ export default function ContinueWatchingRow({ items }: ContinueWatchingRowProps)
       <div className="relative pt-[24px] -mt-[24px]">
         <button 
           onClick={() => handleScroll('left')}
-          className="absolute left-0 top-[24px] bottom-0 w-12 md:w-16 bg-black/50 hover:bg-black/80 text-white z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm"
+          className="absolute left-0 top-[24px] bottom-0 w-12 md:w-16 bg-black/50 hover:bg-black/80 text-white z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm !rounded-none cursor-pointer"
+          style={{ borderRadius: 0 }}
         >
           <ChevronLeftIcon size={32} />
         </button>
@@ -149,7 +176,8 @@ export default function ContinueWatchingRow({ items }: ContinueWatchingRowProps)
 
         <button 
           onClick={() => handleScroll('right')}
-          className="absolute right-0 top-[24px] bottom-0 w-12 md:w-16 bg-black/50 hover:bg-black/80 text-white z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm"
+          className="absolute right-0 top-[24px] bottom-0 w-12 md:w-16 bg-black/50 hover:bg-black/80 text-white z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm !rounded-none cursor-pointer"
+          style={{ borderRadius: 0 }}
         >
           <ChevronRightIcon size={32} />
         </button>

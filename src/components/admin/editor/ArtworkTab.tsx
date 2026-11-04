@@ -152,7 +152,7 @@ export default function ArtworkTab({ data }: { data: any }) {
                   {logoFile ? <span className="text-yellow-400/80">Unsaved — click Save to apply</span> : <span className="text-green-400/80">✓ Saved</span>}
                 </div>
                 <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-medium transition-colors cursor-pointer">
+                  <label className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-full text-sm font-medium transition-colors cursor-pointer border border-white/10">
                     <Upload size={16} /> Replace
                     <input type="file" className="hidden" accept="image/png,image/webp,image/svg+xml" onChange={handleLogoUpload} />
                   </label>
@@ -160,7 +160,7 @@ export default function ArtworkTab({ data }: { data: any }) {
                     <button 
                       onClick={saveLogo} 
                       disabled={isLogoSaving}
-                      className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-medium transition-colors"
+                      className="flex items-center gap-2 px-5 py-2 bg-white hover:bg-neutral-200 text-black font-semibold rounded-full text-sm transition-all active:scale-95 shadow-md"
                     >
                       {isLogoSaving ? <Loader2 size={16} className="animate-spin" /> : null}
                       Save
@@ -169,7 +169,7 @@ export default function ArtworkTab({ data }: { data: any }) {
                   <button 
                     onClick={removeLogo} 
                     disabled={isLogoSaving}
-                    className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg text-sm font-medium transition-colors"
+                    className="flex items-center gap-2 px-4 py-2 bg-white/5 text-white/50 hover:bg-white/10 hover:text-white rounded-full text-sm font-medium transition-colors"
                   >
                     <X size={16} /> Remove
                   </button>
@@ -227,10 +227,10 @@ export default function ArtworkTab({ data }: { data: any }) {
                   Focal Point: <span className="text-white/80 font-mono">{Math.round(focalPoint.x)}%, {Math.round(focalPoint.y)}%</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setIsPreviewOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-medium transition-colors">
+                  <button onClick={() => setIsPreviewOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-full text-sm font-medium transition-colors border border-white/10">
                     <Maximize size={16} /> Preview as pop-up
                   </button>
-                  <button onClick={() => setHoverBanner(null)} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg text-sm font-medium transition-colors">
+                  <button onClick={() => setHoverBanner(null)} className="flex items-center gap-2 px-4 py-2 bg-white/5 text-white/50 hover:bg-white/10 hover:text-white rounded-full text-sm font-medium transition-colors border border-white/5">
                     <X size={16} /> Remove
                   </button>
                 </div>
@@ -254,7 +254,7 @@ export default function ArtworkTab({ data }: { data: any }) {
                 <button 
                   onClick={extractPalette}
                   disabled={isExtracting}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-medium transition-colors"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-white hover:bg-neutral-200 text-black font-semibold rounded-full text-sm transition-all active:scale-95 shadow-md"
                 >
                   {isExtracting ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}
                   Auto-extract from artwork
@@ -285,7 +285,7 @@ export default function ArtworkTab({ data }: { data: any }) {
                 </div>
                 <button 
                   onClick={extractPalette}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-white rounded-lg text-sm transition-colors"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-full text-sm font-medium transition-colors border border-white/10 active:scale-95"
                 >
                   <Wand2 size={16} /> Re-extract automatically
                 </button>

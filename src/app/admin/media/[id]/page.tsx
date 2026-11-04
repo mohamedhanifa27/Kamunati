@@ -44,7 +44,7 @@ export default async function EditMediaPage(props: { params: Promise<{ id: strin
 
       <div className="grid grid-cols-1 gap-8">
         {isNew ? (
-          <div className="bg-black/40 border border-white/10 rounded-2xl p-12 text-center shadow-2xl flex flex-col items-center justify-center min-h-[400px]">
+          <div className="bg-white/[0.02] border border-white/[0.08] rounded-3xl p-12 text-center shadow-2xl flex flex-col items-center justify-center min-h-[400px] backdrop-blur-xl">
             <h3 className="text-xl font-medium text-white mb-2">Start by importing from TMDB</h3>
             <p className="text-white/50 mb-6 max-w-md">Search for a movie or TV show to automatically pull the title, overview, poster, and background art.</p>
             {/* The wrapper handles the button rendering too for simplicity, or we can just render it */}

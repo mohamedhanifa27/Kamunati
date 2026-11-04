@@ -168,7 +168,7 @@ export default function SecuritySettings() {
             <p className="text-neutral-400 text-sm mb-6">Enter your current password to continue.</p>
             
             {error && (
-              <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg flex items-start gap-2">
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm rounded-xl flex items-start gap-2">
                 <ShieldAlert size={16} className="mt-0.5 shrink-0" />
                 {error}
               </div>
@@ -193,7 +193,7 @@ export default function SecuritySettings() {
             <button 
               type="submit"
               disabled={loading || !currentPassword}
-              className="w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {loading && <Loader2 size={18} className="animate-spin" />}
               Send verification code
@@ -211,7 +211,7 @@ export default function SecuritySettings() {
             <p className="text-neutral-400 text-sm mb-6">If your password is correct, a code has been sent to {maskedEmail}</p>
 
             {error && (
-              <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg flex items-start gap-2">
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm rounded-xl flex items-start gap-2">
                 <ShieldAlert size={16} className="mt-0.5 shrink-0" />
                 <span>{error}. {attemptsLeft !== undefined && `You have ${attemptsLeft} attempts remaining.`}</span>
               </div>
@@ -238,7 +238,7 @@ export default function SecuritySettings() {
             <button 
               type="submit"
               disabled={loading || code.join('').length < 6}
-              className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary/80 text-white font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2 mt-8"
+              className="w-full py-3.5 rounded-full bg-white text-black hover:bg-white/90 font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2 mt-8"
             >
               {loading && <Loader2 size={18} className="animate-spin" />}
               Verify Code
@@ -251,7 +251,7 @@ export default function SecuritySettings() {
             <h3 className="text-xl font-bold mb-2">Step 3: Choose a new password</h3>
             
             {error && (
-              <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg flex items-start gap-2">
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm rounded-xl flex items-start gap-2">
                 <ShieldAlert size={16} className="mt-0.5 shrink-0" />
                 {error}
               </div>
@@ -307,7 +307,7 @@ export default function SecuritySettings() {
             <button 
               type="submit"
               disabled={loading || !newPassword || !confirmPassword || strengthScore < 3 || newPassword !== confirmPassword}
-              className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary/80 text-white font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2 mt-4"
+              className="w-full py-3.5 rounded-full bg-white text-black hover:bg-white/90 font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2 mt-4"
             >
               {loading && <Loader2 size={18} className="animate-spin" />}
               Change Password
@@ -328,7 +328,7 @@ export default function SecuritySettings() {
             </div>
             <button 
               onClick={() => router.push('/settings')}
-              className="px-8 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium transition-colors"
+              className="px-8 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium transition-colors"
             >
               Back to Settings
             </button>

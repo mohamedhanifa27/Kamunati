@@ -1,7 +1,7 @@
 // [RECTIFICATION:SECURITY_CHECKS_ENHANCEMENT]
 import { NextResponse } from 'next/server';
 import { featureFlags } from '@/lib/featureFlags';
-import { getTorrentHealthSnapshot } from '@/lib/admin/torrentHealth';
+import { getTorrentHealthPayload } from '@/lib/admin/torrentHealth';
 import { requireAdminSession } from '@/lib/authGuard';
 
 export async function GET(req: Request) {
@@ -17,31 +17,40 @@ export async function GET(req: Request) {
     async start(controller) {
       let seq = 1;
 
-      // 1. Initial snapshot
+      // 1. Initial snapshot with torrent data and pre-populated sparkline history
       try {
-        const snapshot = await getTorrentHealthSnapshot();
-        const payload = `data: ${JSON.stringify({ type: 'snapshot', seq, data: snapshot })}\n\n`;
-        controller.enqueue(new TextEncoder().encode(payload));
+        const payload = await getTorrentHealthPayload();
+        const msg = `data: ${JSON.stringify({ 
+          type: 'snapshot', 
+          seq, 
+          data: payload.torrents, 
+          history: payload.history 
+        })}\n\n`;
+        controller.enqueue(new TextEncoder().encode(msg));
         seq++;
       } catch (err) {
         console.error('Torrent health SSE snapshot error:', err);
       }
 
-      // 2. Poll for deltas every 5 seconds (the same function produces snapshot and deltas per rule 6.5)
+      // 2. Poll for deltas every 3 seconds for responsive realtime telemetry
       const interval = setInterval(async () => {
         try {
-          const snapshot = await getTorrentHealthSnapshot();
-          const payload = `data: ${JSON.stringify({ type: 'delta', seq, data: snapshot })}\n\n`;
-          controller.enqueue(new TextEncoder().encode(payload));
+          const payload = await getTorrentHealthPayload();
+          const msg = `data: ${JSON.stringify({ 
+            type: 'delta', 
+            seq, 
+            data: payload.torrents 
+          })}\n\n`;
+          controller.enqueue(new TextEncoder().encode(msg));
           seq++;
         } catch (err) {
           console.error('Torrent health SSE delta error:', err);
         }
-      }, 5000);
+      }, 3000);
 
       req.signal.addEventListener('abort', () => {
         clearInterval(interval);
-        controller.close();
+        try { controller.close(); } catch {}
       });
     }
   });

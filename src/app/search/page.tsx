@@ -133,7 +133,7 @@ export default function SearchPage() {
               />
               <button
                 type="submit"
-                className="mr-3 px-5 py-2.5 rounded-xl btn-live-gradient text-sm font-semibold text-white shadow-md transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
+                className="mr-3 px-5 py-2.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] border border-white/10 text-sm font-semibold text-white shadow-md transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
               >
                 Search
               </button>
@@ -188,7 +188,7 @@ export default function SearchPage() {
                 </span>
                 <span className="px-3 py-1 rounded-lg bg-primary/20 border border-primary/40 text-sm font-semibold text-white flex items-center gap-2">
                   <span>"{debouncedQuery}"</span>
-                  <button onClick={handleClear} className="hover:text-red-400 transition-colors">
+                  <button onClick={handleClear} className="hover:text-amber-300 rounded-full p-0.5 transition-colors">
                     <X size={14} />
                   </button>
                 </span>
@@ -305,6 +305,7 @@ export default function SearchPage() {
                       metadata={{
                         category: media.category,
                         year: media.releaseYear,
+                        yearRange: media.yearRange,
                         rating: media.rating,
                         runtime: media.runtime,
                         genres: parsedGenres

@@ -99,7 +99,7 @@ export default function UsersTable() {
         <h2 className="text-xl font-bold text-white">Platform Users</h2>
         <button 
           onClick={() => setShowAddForm(!showAddForm)}
-          className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors"
+          className="bg-white hover:bg-neutral-200 text-black px-4 py-2 rounded-full text-xs font-semibold shadow-md transition-all active:scale-95"
         >
           {showAddForm ? 'Cancel' : 'Add User'}
         </button>
@@ -122,7 +122,7 @@ export default function UsersTable() {
               <option value="ADMIN">Admin</option>
             </select>
           </div>
-          <button type="submit" className="bg-white text-black px-4 py-2 rounded-lg text-sm font-bold hover:bg-neutral-200">
+          <button type="submit" className="bg-white text-black px-5 py-2.5 rounded-full text-xs font-bold hover:bg-neutral-200 transition-all active:scale-95 shadow-md">
             Create Account
           </button>
         </form>
@@ -167,7 +167,7 @@ export default function UsersTable() {
                 {restrictions.length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-2">
                     {restrictions.map((r: any) => (
-                      <div key={r.id} className="flex items-center gap-2 text-xs bg-red-500/10 border border-red-500/20 text-red-400 px-2 py-1 rounded-md">
+                      <div key={r.id} className="flex items-center gap-2 text-xs bg-amber-500/10 border border-amber-500/20 text-amber-400 px-2 py-1 rounded-full">
                         <ShieldAlert size={12} /> {r.type}: {r.reason}
                         <button onClick={() => handleUnban(user.id, r.id)} className="ml-2 text-white/50 hover:text-white underline">Unban</button>
                       </div>
@@ -176,14 +176,14 @@ export default function UsersTable() {
                 )}
                 
                 {banningUser === user.id && (
-                  <div className="bg-red-500/10 border border-red-500/20 p-3 rounded-lg flex items-center gap-3 mt-3">
+                  <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-2xl flex items-center gap-3 mt-3">
                     <select value={banType} onChange={e => setBanType(e.target.value)} className="bg-black border border-white/20 rounded p-1.5 text-sm text-white">
                       <option value="WATCH_BLOCK">Ban from Watching</option>
                       <option value="REVIEW_BLOCK">Ban from Reviewing</option>
                       <option value="LOGIN">Suspend Login</option>
                     </select>
                     <input type="text" placeholder="Reason..." value={banReason} onChange={e => setBanReason(e.target.value)} className="bg-black border border-white/20 rounded p-1.5 text-sm text-white flex-1" />
-                    <button onClick={() => handleBanUser(user.id)} className="bg-red-500 text-white px-3 py-1.5 rounded text-sm font-bold hover:bg-red-600">Apply</button>
+                    <button onClick={() => handleBanUser(user.id)} className="bg-white text-black px-3.5 py-1.5 rounded-full text-xs font-bold hover:bg-neutral-200">Apply</button>
                     <button onClick={() => setBanningUser(null)} className="text-white/50 hover:text-white text-sm px-2">Cancel</button>
                   </div>
                 )}
@@ -192,13 +192,13 @@ export default function UsersTable() {
               <div className="flex md:flex-col gap-2 shrink-0 border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-4">
                 <button 
                   onClick={() => setBanningUser(user.id)}
-                  className="flex items-center justify-center gap-2 text-xs font-medium text-yellow-500 hover:text-yellow-400 transition-colors p-2 rounded hover:bg-yellow-500/10 w-full"
+                  className="flex items-center justify-center gap-2 text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors p-2 rounded-full hover:bg-amber-400/10 w-full"
                 >
                   <Ban size={16} /> Restrict
                 </button>
                 <button 
                   onClick={() => handleDeleteUser(user.id)}
-                  className="flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:text-red-300 transition-colors p-2 rounded hover:bg-red-500/10 mt-auto w-full"
+                  className="flex items-center justify-center gap-2 text-xs font-medium text-white/50 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10 mt-auto w-full"
                 >
                   <Trash2 size={16} /> Delete
                 </button>

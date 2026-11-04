@@ -42,6 +42,7 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
       backdropUrl: m.backdropPath || m.posterPath,
       category: m.category,
       releaseYear: m.releaseYear,
+      yearRange: m.yearRange,
       ambientPalette
     }
   });
@@ -54,10 +55,11 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
           <img 
             src={media.backdropPath || media.posterPath || '/logo.svg'}
             alt={media.title}
+            referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
-          {/* Bottom fade: localized to bottom edge for content blending */}
-          <div className="absolute inset-x-0 bottom-0 h-36 md:h-48 bg-gradient-to-t from-bg via-bg/50 to-transparent pointer-events-none" />
+          {/* Vertical fade: progressively fades the hero banner out as it goes down into the background */}
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent from-25% via-bg/60 via-65% to-bg pointer-events-none" />
           {/* Horizontal dark tint: starts with Title & Description on left, fades towards focus point on right */}
           <div className="absolute inset-0 bg-gradient-to-r from-bg from-20% via-bg/60 via-50% to-transparent to-85% md:from-15% md:via-bg/40 md:via-40% md:to-70% pointer-events-none" />
         </div>
@@ -69,15 +71,21 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
             <div className="mb-4 max-w-sm md:max-w-md">
               <img 
                 src={media.logoPath} 
-                alt={media.title} 
+                alt={media.title}
+            referrerPolicy="no-referrer" 
                 className="max-h-24 md:max-h-36 w-auto object-contain filter drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]" 
               />
             </div>
           ) : (
-            <h1 className="text-4xl md:text-6xl font-heading font-bold mb-4">{media.title}</h1>
+            <div className="max-w-xl mb-4">
+              <h1 className="text-4xl sm:text-6xl md:text-7xl font-heading font-black text-white tracking-[0.05em] uppercase drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)] leading-tight">
+                {media.title}
+              </h1>
+              <div className="h-1 w-20 bg-white/40 rounded-full mt-2" />
+            </div>
           )}
           <div className="flex items-center gap-4 text-sm font-medium text-neutral-300 mb-6">
-            <span>{media.releaseYear}</span>
+            <span>{media.category === 'COLLECTION' && media.yearRange ? media.yearRange : media.releaseYear}</span>
             <span>{media.category?.replace('_', ' ')}</span>
             {media.rating && <span>{media.rating}</span>}
             {media.runtime && <span>{Math.floor(media.runtime / 60)}h {media.runtime % 60}m</span>}
@@ -92,11 +100,11 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
           <div className="flex items-center gap-4">
             <Link 
               href={`/watch/${media.id}`}
-              className="flex items-center justify-center bg-white text-black font-bold py-3 px-8 rounded-md hover:bg-neutral-200 transition-colors"
+              className="flex items-center justify-center bg-white text-black font-bold py-3 px-8 rounded-full hover:bg-neutral-200 transition-colors shadow-lg active:scale-95"
             >
               <PlayIcon size={20} className="mr-2" fill="currentColor" /> Play
             </Link>
-            <button className="flex items-center justify-center bg-white/20 text-white font-bold py-3 px-4 rounded-md hover:bg-white/30 transition-colors">
+            <button className="flex items-center justify-center bg-white/20 text-white font-bold py-3 px-4 rounded-full hover:bg-white/30 transition-colors active:scale-95">
               <PlusIcon size={20} />
             </button>
           </div>

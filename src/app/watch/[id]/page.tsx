@@ -99,7 +99,33 @@ export default async function WatchPage({
   const codec = (torrent.codec || '').toLowerCase();
   const container = (torrent.container || '').toLowerCase();
   const isHevc = title.includes('hevc') || title.includes('x265') || title.includes('h.265') || title.includes('h265') || codec.includes('hevc');
-  const isMp4 = (container === 'mp4' || title.endsWith('.mp4')) && !isHevc;
+  let isMp4 = (container === 'mp4' || title.endsWith('.mp4')) && !isHevc;
+  let torrentFilesList: any[] = [];
+
+  // Inspect the cached .torrent file to detect actual target file extension accurately
+  try {
+    const torrentPath = path.join(process.cwd(), 'data/torrents', `${torrent.infoHash}.torrent`);
+    if (fs.existsSync(torrentPath)) {
+      const parseTorrent = require('parse-torrent');
+      const parsed = parseTorrent(fs.readFileSync(torrentPath));
+      if (Array.isArray(parsed.files)) {
+        torrentFilesList = parsed.files.map((f: any, idx: number) => ({
+          index: idx,
+          name: f.name || path.basename(f.path || ''),
+          path: f.path || f.name || '',
+          length: f.length || 0
+        }));
+      }
+      const fIdx = torrent.fileIndex || 0;
+      const targetFile = parsed.files?.[fIdx] || parsed.files?.[0];
+      if (targetFile && targetFile.name) {
+        const fn = targetFile.name.toLowerCase();
+        if (fn.endsWith('.mp4') && !fn.includes('hevc') && !fn.includes('x265') && !fn.includes('h.265')) {
+          isMp4 = true;
+        }
+      }
+    }
+  } catch {}
   // [RECTIFICATION:SINGLE_FILE_SERIES_EPISODES]
   // Calculate start offset if an episode or timestamp was requested in single-file series
   let initialStartSec = query?.start ? Math.max(0, parseInt(query.start, 10)) : 0;
@@ -210,6 +236,7 @@ export default async function WatchPage({
       streamUrl={streamUrl}
       initialInfoHash={torrent.infoHash}
       similarMovies={similarMovies}
+      initialTorrentFiles={torrentFilesList}
     />
   );
 }

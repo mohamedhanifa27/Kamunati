@@ -6,7 +6,11 @@ import {
   getCurrentEpisodeAtTime,
   getEpisodePlaybackMetrics,
   formatTimeSec,
-  formatDurationMinutes
+  formatDurationMinutes,
+  parseEpisodeFromFilename,
+  cleanEpisodeTitle,
+  resolveSeriesEpisodesFromFiles,
+  isVideoFile
 } from './seriesEpisodeResolver';
 
 describe('Series Episode Resolver for Single File TV Series', () => {
@@ -117,5 +121,62 @@ describe('Series Episode Resolver for Single File TV Series', () => {
     expect(formatTimeSec(3665)).toBe('01:01:05');
     expect(formatDurationMinutes(1800)).toBe('30m');
     expect(formatDurationMinutes(5400)).toBe('1h 30m');
+  });
+
+  describe('Multi-File Webseries Episode Resolver', () => {
+    it('accurately parses SxxExx and extracts clean title', () => {
+      const res = parseEpisodeFromFilename('Stranger.Things.S01E01.Chapter.One.The.Vanishing.1080p.NF.WEB-DL.mkv', 0);
+      expect(res.seasonNumber).toBe(1);
+      expect(res.episodeNumber).toBe(1);
+      expect(res.title).toBe('Chapter One The Vanishing');
+    });
+
+    it('accurately parses 1x02 and extracts title', () => {
+      const res = parseEpisodeFromFilename('Breaking.Bad.1x03.And.the.Bags.in.the.River.720p.mkv', 0);
+      expect(res.seasonNumber).toBe(1);
+      expect(res.episodeNumber).toBe(3);
+      expect(res.title).toBe('And The Bags In The River');
+    });
+
+    it('accurately parses numbered prefix files', () => {
+      const res = parseEpisodeFromFilename('02 - The Dark Road.mp4', 1);
+      expect(res.seasonNumber).toBe(1);
+      expect(res.episodeNumber).toBe(2);
+      expect(res.title).toBe('The Dark Road');
+    });
+
+    it('merges official DB episode titles when available', () => {
+      const dbEpisodes = [
+        { id: 'ep-1', seasonNumber: 1, episodeNumber: 1, title: 'Winter Is Coming', overview: 'Ned Stark is torn...' }
+      ];
+      const res = parseEpisodeFromFilename('Game.of.Thrones.S01E01.1080p.mkv', 0, dbEpisodes);
+      expect(res.seasonNumber).toBe(1);
+      expect(res.episodeNumber).toBe(1);
+      expect(res.title).toBe('Winter Is Coming');
+    });
+
+    it('resolves multi-file torrent files, sorts them, and ignores non-video files', () => {
+      const torrentFiles = [
+        { index: 0, name: 'Show.S01E02.Secrets.mkv', length: 500000000 },
+        { index: 1, name: 'Show.S01E01.Pilot.mkv', length: 500000000 },
+        { index: 2, name: 'subtitles.srt', length: 50000 },
+        { index: 3, name: 'Show.S01E03.The.Trap.mkv', length: 500000000 },
+        { index: 4, name: 'sample.mkv', length: 10000000 } // sample should be ignored
+      ];
+
+      const resolved = resolveSeriesEpisodesFromFiles(torrentFiles);
+      expect(resolved).toHaveLength(3);
+      expect(resolved[0].episodeNumber).toBe(1);
+      expect(resolved[0].fileIndex).toBe(1);
+      expect(resolved[0].title).toBe('Pilot');
+
+      expect(resolved[1].episodeNumber).toBe(2);
+      expect(resolved[1].fileIndex).toBe(0);
+      expect(resolved[1].title).toBe('Secrets');
+
+      expect(resolved[2].episodeNumber).toBe(3);
+      expect(resolved[2].fileIndex).toBe(3);
+      expect(resolved[2].title).toBe('The Trap');
+    });
   });
 });

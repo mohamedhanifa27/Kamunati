@@ -24,6 +24,7 @@ interface HoverBannerProps {
     metadata?: {
       category?: string | null;
       year?: number | null;
+      yearRange?: string | null;
       rating?: number | null;
       runtime?: number | null;
       genres?: string[];
@@ -190,7 +191,11 @@ export function HoverBanner({ anchorElement, media, onPointerEnter, onPointerLea
           {media.metadata?.rating !== undefined && media.metadata?.rating !== null && (
             <span className="text-green-400">{Math.round(media.metadata.rating * 10)}% Match</span>
           )}
-          {media.metadata?.year && <span className="text-neutral-300">{media.metadata.year}</span>}
+          {((media.metadata?.category === 'COLLECTION' && media.metadata?.yearRange) || media.metadata?.year) && (
+            <span className="text-neutral-300">
+              {media.metadata?.category === 'COLLECTION' && media.metadata?.yearRange ? media.metadata.yearRange : media.metadata?.year}
+            </span>
+          )}
           {media.metadata?.category && <span className="px-1.5 py-0.5 bg-neutral-700 rounded text-neutral-200">{media.metadata.category}</span>}
           {media.metadata?.runtime && <span className="text-neutral-300">{Math.floor(media.metadata.runtime / 60)}h {media.metadata.runtime % 60}m</span>}
         </div>

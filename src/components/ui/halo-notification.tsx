@@ -34,9 +34,9 @@ const RIM_BLOB_GRADIENTS: Record<
   { primaryBg: string; secondaryBg: string; tertiaryBg: string }
 > = {
   default: {
-    primaryBg: "linear-gradient(90deg, #501A96, #108AC2, #501A96)",
-    secondaryBg: "linear-gradient(90deg, #108AC2, #501A96, #108AC2)",
-    tertiaryBg: "linear-gradient(90deg, #501A96, #108AC2, #501A96)",
+    primaryBg: "rgba(255, 255, 255, 0.15)",
+    secondaryBg: "rgba(255, 255, 255, 0.1)",
+    tertiaryBg: "rgba(255, 255, 255, 0.05)",
   },
   success: {
     primaryBg:

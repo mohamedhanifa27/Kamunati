@@ -50,7 +50,7 @@ export default function ManageContinueWatching() {
         <button 
           onClick={() => setShowClearConfirm(true)}
           disabled={items.length === 0}
-          className="text-sm font-medium px-4 py-2 rounded-lg bg-white/5 text-neutral-300 hover:bg-red-500/10 hover:text-red-400 transition-colors disabled:opacity-50 flex items-center gap-2"
+          className="text-sm font-medium px-4 py-2 rounded-full bg-white/5 border border-white/10 text-neutral-300 hover:bg-white/10 hover:text-white transition-colors disabled:opacity-50 flex items-center gap-2"
         >
           <Trash2 size={16} />
           Clear All
@@ -90,12 +90,12 @@ export default function ManageContinueWatching() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button className="hidden md:flex px-4 py-2 bg-primary hover:bg-primary/80 text-white rounded-lg text-sm font-medium transition-colors items-center gap-2">
+                  <button className="hidden md:flex px-4 py-2 bg-white text-black hover:bg-white/90 rounded-full text-sm font-medium transition-colors items-center gap-2">
                     <Play size={16} className="fill-white" /> Resume
                   </button>
                   
                   <div className="relative group/menu">
-                    <button className="p-2 text-neutral-400 hover:text-white bg-white/5 hover:bg-white/20 rounded-lg transition-colors">
+                    <button className="p-2 text-neutral-400 hover:text-white bg-white/5 hover:bg-white/20 rounded-full transition-colors">
                       <MoreVertical size={18} />
                     </button>
                     <div className="absolute right-0 top-full mt-2 w-56 bg-neutral-900 border border-white/10 rounded-xl shadow-xl overflow-hidden opacity-0 invisible group-hover/menu:opacity-100 group-hover/menu:visible transition-all z-20">
@@ -134,7 +134,7 @@ export default function ManageContinueWatching() {
               </button>
               <button 
                 onClick={handleClearAll}
-                className="px-4 py-2 rounded-full font-medium bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white transition-colors"
+                className="px-4 py-2 rounded-full font-medium bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-black transition-colors"
               >
                 Clear
               </button>
