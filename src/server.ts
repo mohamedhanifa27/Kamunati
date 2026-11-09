@@ -6,6 +6,8 @@ import inspectRoutes from './routes/inspect';
 import statsRoutes from './routes/stats';
 import { startCacheCleaner } from './engine/cacheCleaner';
 import { initSharedDht, saveRoutingTableCache, closeSharedDht } from './engine/dhtManager';
+import { startTrackerHealthWorker } from './engine/trackerManager';
+import { MASTER_TRACKERS } from './engine/torrentEngine';
 
 const server = fastify({
   logger: true
@@ -35,8 +37,13 @@ const start = async () => {
       server.log.warn(`[DHT] Warning: Could not initialize shared DHT: ${dhtErr.message}`);
     }
 
+    // Initialize multi-tracker tiering health worker (every 12 hours)
+    const trackerWorker = startTrackerHealthWorker(MASTER_TRACKERS);
+    server.log.info('[Trackers] Multi-tracker health worker started');
+
     server.addHook('onClose', async () => {
       cacheCleaner.stop();
+      trackerWorker.stop();
       try {
         await saveRoutingTableCache();
         await closeSharedDht();

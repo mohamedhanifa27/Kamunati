@@ -2,6 +2,7 @@
 import torrentStream from 'torrent-stream';
 import { EngineInstance, MediaFile, SwarmStats, TorrentMetadata } from '../types/torrent';
 import { getSharedDht } from './dhtManager';
+import { getSortedTrackers } from './trackerManager';
 
 const engines = new Map<string, EngineInstance>();
 const pendingEngines = new Map<string, Promise<EngineInstance>>();
@@ -56,7 +57,8 @@ export function enrichMagnetUri(magnetOrHash: string): string {
   const existingTrackers = new Set(
     Array.from(magnet.matchAll(/tr=([^&]+)/g)).map(m => decodeURIComponent(m[1]))
   );
-  for (const tr of MASTER_TRACKERS) {
+  const activeTrackers = getSortedTrackers().length > 0 ? getSortedTrackers() : MASTER_TRACKERS;
+  for (const tr of activeTrackers) {
     if (!existingTrackers.has(tr)) {
       magnet += `&tr=${encodeURIComponent(tr)}`;
     }
@@ -135,7 +137,7 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
       tmp: './tmp',
       dht: getSharedDht() || true,
       verify: false,
-      trackers: MASTER_TRACKERS
+      trackers: getSortedTrackers().length > 0 ? getSortedTrackers() : MASTER_TRACKERS
     });
 
     // Timeout if torrent metadata cannot be fetched
