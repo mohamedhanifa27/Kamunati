@@ -1,6 +1,7 @@
 // @ts-nocheck
 import torrentStream from 'torrent-stream';
 import { EngineInstance, MediaFile, SwarmStats, TorrentMetadata } from '../types/torrent';
+import { getSharedDht } from './dhtManager';
 
 const engines = new Map<string, EngineInstance>();
 const pendingEngines = new Map<string, Promise<EngineInstance>>();
@@ -132,7 +133,7 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
       connections: 100,
       uploads: 10,
       tmp: './tmp',
-      dht: true,
+      dht: getSharedDht() || true,
       verify: false,
       trackers: MASTER_TRACKERS
     });

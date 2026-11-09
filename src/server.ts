@@ -5,6 +5,7 @@ import streamRoutes from './routes/stream';
 import inspectRoutes from './routes/inspect';
 import statsRoutes from './routes/stats';
 import { startCacheCleaner } from './engine/cacheCleaner';
+import { initSharedDht, saveRoutingTableCache, closeSharedDht } from './engine/dhtManager';
 
 const server = fastify({
   logger: true
@@ -26,9 +27,22 @@ const start = async () => {
       logger: server.log
     });
 
-    server.addHook('onClose', (_instance, done) => {
+    // Initialize shared persistent BitTorrent DHT
+    try {
+      await initSharedDht();
+      server.log.info('[DHT] Mainline DHT singleton initialized');
+    } catch (dhtErr: any) {
+      server.log.warn(`[DHT] Warning: Could not initialize shared DHT: ${dhtErr.message}`);
+    }
+
+    server.addHook('onClose', async () => {
       cacheCleaner.stop();
-      done();
+      try {
+        await saveRoutingTableCache();
+        await closeSharedDht();
+      } catch (err: any) {
+        server.log.warn(`[DHT] Error during shutdown: ${err.message}`);
+      }
     });
 
     const port = (process.env.PORT || process.env.Port) ? parseInt((process.env.PORT || process.env.Port)!, 10) : 8080;
