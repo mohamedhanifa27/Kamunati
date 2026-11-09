@@ -24,7 +24,9 @@ export async function GET(req: Request) {
           type: 'snapshot', 
           seq, 
           data: payload.torrents, 
-          history: payload.history 
+          history: payload.history,
+          dht: payload.dht,
+          trackers: payload.trackers
         })}\n\n`;
         controller.enqueue(new TextEncoder().encode(msg));
         seq++;
@@ -39,7 +41,9 @@ export async function GET(req: Request) {
           const msg = `data: ${JSON.stringify({ 
             type: 'delta', 
             seq, 
-            data: payload.torrents 
+            data: payload.torrents,
+            dht: payload.dht,
+            trackers: payload.trackers
           })}\n\n`;
           controller.enqueue(new TextEncoder().encode(msg));
           seq++;

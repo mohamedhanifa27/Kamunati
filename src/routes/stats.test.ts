@@ -37,6 +37,10 @@ describe('Stats Routes & Stream Tracking', () => {
     expect(body).toHaveProperty('totalDownloadSpeed');
     expect(body).toHaveProperty('totalUploadSpeed');
     expect(body).toHaveProperty('torrents');
+    expect(body).toHaveProperty('dht');
+    expect(body).toHaveProperty('trackers');
+    expect(body.dht).toHaveProperty('running');
+    expect(body.trackers).toHaveProperty('total');
     expect(typeof body.activeTorrentsCount).toBe('number');
   });
 

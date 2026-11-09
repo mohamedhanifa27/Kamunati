@@ -2,6 +2,8 @@
 import { FastifyInstance } from 'fastify';
 import { getEngine, getActiveEngineHashes } from '../engine/torrentEngine';
 import { getActiveStreamCount, getActiveStreamsMap } from './stream';
+import { getDhtStats } from '../engine/dhtManager';
+import { getTrackerMetrics } from '../engine/trackerManager';
 
 export default async function statsRoutes(fastify: FastifyInstance) {
   fastify.get('/api/v1/torrent/active', async (_request, reply) => {
@@ -42,7 +44,9 @@ export default async function statsRoutes(fastify: FastifyInstance) {
       totalActiveStreams,
       totalDownloadSpeed,
       totalUploadSpeed,
-      torrents
+      torrents,
+      dht: getDhtStats(),
+      trackers: getTrackerMetrics()
     });
   });
 

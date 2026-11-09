@@ -36,6 +36,8 @@ export type HealthHistoryMap = Record<string, HealthHistoryPoint[]>;
 export interface TorrentHealthResponse {
   torrents: TorrentHealthSnapshot[];
   history: HealthHistoryMap;
+  dht?: { running: boolean; nodeCount: number; port: number };
+  trackers?: { total: number; healthy: number; latencies: Record<string, number> };
 }
 
 export async function getTorrentHealthSnapshot(opts?: {
@@ -93,6 +95,8 @@ export async function getTorrentHealthPayload(opts?: {
 
   // Query live active engine stats from Fastify engine
   let activeEngineTorrents: Record<string, any> = {};
+  let dhtStats: any = undefined;
+  let trackerStats: any = undefined;
   try {
     const res = await fetch('http://127.0.0.1:8080/api/v1/torrent/active', {
       signal: AbortSignal.timeout(500)
@@ -100,6 +104,8 @@ export async function getTorrentHealthPayload(opts?: {
     if (res.ok) {
       const data = await res.json();
       activeEngineTorrents = data.torrents || {};
+      dhtStats = data.dht;
+      trackerStats = data.trackers;
     }
   } catch {}
 
@@ -150,6 +156,8 @@ export async function getTorrentHealthPayload(opts?: {
 
   return {
     torrents: mappedTorrents,
-    history
+    history,
+    dht: dhtStats,
+    trackers: trackerStats
   };
 }
