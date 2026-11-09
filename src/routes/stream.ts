@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { getEngine, getExistingEngine } from '../engine/torrentEngine';
 import { scheduleSeedingGracePeriod, cancelSeedingGracePeriod } from '../engine/swarmOptimizer';
+import { parseWebSeedUrl, isSwarmStalled, proxyWebSeedStream } from '../engine/webseedManager';
 import { needsTranscoding, streamTranscoded } from '../engine/transcoder';
 import { probeStream, getCachedProbe } from '../engine/ffprobe';
 import { findTorrentExternalSubtitles, convertSubtitleToWebVTT } from '../engine/subtitles';
@@ -569,13 +570,21 @@ export default async function streamRoutes(fastify: FastifyInstance) {
       return reply.status(400).send({ error: 'Invalid infoHash or magnet URI format' });
     }
     const { fileIndex } = request.query as { fileIndex?: string };
+    const webseedUrl = parseWebSeedUrl(infoHashOrMagnet);
     
     let engine: any;
     try {
       engine = await getEngine(infoHashOrMagnet);
     } catch (err: any) {
+      if (webseedUrl) {
+        return proxyWebSeedStream(webseedUrl, request.headers, reply);
+      }
       (fastify.log as any).error('getEngine error in stream route: ' + err.message);
       return reply.status(500).send({ error: 'Failed to initialize torrent: ' + err.message });
+    }
+
+    if (webseedUrl && engine.stats && isSwarmStalled(engine.stats)) {
+      return proxyWebSeedStream(webseedUrl, request.headers, reply);
     }
 
     const { file, index: fIdx } = resolveTargetFile(engine, fileIndex);
