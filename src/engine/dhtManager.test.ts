@@ -32,12 +32,14 @@ describe('DHT Manager', () => {
     expect(typeof savedCount).toBe('number');
   });
 
-  it('handles corrupted routing cache file gracefully without throwing', async () => {
+  it('handles corrupted routing cache file gracefully and removes it', async () => {
     fs.mkdirSync(path.dirname(testCachePath), { recursive: true });
     fs.writeFileSync(testCachePath, 'NOT_VALID_JSON{{{');
 
     const dht = await initSharedDht({ port: 0, cachePath: testCachePath });
     expect(dht).toBeDefined();
     expect(getDhtStats().running).toBe(true);
+    // Corrupted file should have been cleaned up
+    expect(fs.existsSync(testCachePath)).toBe(false);
   });
 });

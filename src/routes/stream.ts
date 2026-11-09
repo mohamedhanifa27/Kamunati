@@ -577,14 +577,22 @@ export default async function streamRoutes(fastify: FastifyInstance) {
       engine = await getEngine(infoHashOrMagnet);
     } catch (err: any) {
       if (webseedUrl) {
-        return proxyWebSeedStream(webseedUrl, request.headers, reply);
+        try {
+          return await proxyWebSeedStream(webseedUrl, request.headers, reply, (request.raw as any).signal);
+        } catch (wsErr: any) {
+          (fastify.log as any).warn(`[WebSeed] Fallback failed: ${wsErr.message}`);
+        }
       }
       (fastify.log as any).error('getEngine error in stream route: ' + err.message);
       return reply.status(500).send({ error: 'Failed to initialize torrent: ' + err.message });
     }
 
     if (webseedUrl && engine.stats && isSwarmStalled(engine.stats)) {
-      return proxyWebSeedStream(webseedUrl, request.headers, reply);
+      try {
+        return await proxyWebSeedStream(webseedUrl, request.headers, reply, (request.raw as any).signal);
+      } catch (wsErr: any) {
+        (fastify.log as any).warn(`[WebSeed] Stream proxy failed, continuing via swarm: ${wsErr.message}`);
+      }
     }
 
     const { file, index: fIdx } = resolveTargetFile(engine, fileIndex);

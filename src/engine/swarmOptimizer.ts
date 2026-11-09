@@ -25,6 +25,22 @@ export function createSwarmConfig(overrides?: Partial<SwarmConfig>): SwarmConfig
 }
 
 /**
+ * Prioritizes peer wires that hold pieces required for the immediate playback head.
+ */
+export function prioritizeWiresByBitfield(engine: any, targetPieceIndex: number): void {
+  if (!engine || !engine.swarm || !Array.isArray(engine.swarm.wires)) return;
+  try {
+    engine.swarm.wires.sort((a: any, b: any) => {
+      const aHas = a && a.peerPieces && typeof a.peerPieces.get === 'function' && Boolean(a.peerPieces.get(targetPieceIndex));
+      const bHas = b && b.peerPieces && typeof b.peerPieces.get === 'function' && Boolean(b.peerPieces.get(targetPieceIndex));
+      if (aHas && !bHas) return -1;
+      if (!aHas && bHas) return 1;
+      return 0;
+    });
+  } catch {}
+}
+
+/**
  * Initiates an idle seeding grace period when active viewers drain to zero.
  * The engine continues reciprocal seeding of cached pieces without downloading new ones.
  */

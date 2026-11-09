@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import bencode from 'bencode';
 import { parsePexAddedPeers, attachPexListener } from './pexManager';
 
 describe('PEX Manager', () => {
@@ -24,7 +25,7 @@ describe('PEX Manager', () => {
     expect(peers).toEqual([]);
   });
 
-  it('attaches PEX listener to swarm wires and connects discovered peers', () => {
+  it('negotiates BEP 10 extension handshake and decodes bencoded ut_pex messages', () => {
     const mockConnect = vi.fn();
     let wireHandler: any = null;
 
@@ -40,22 +41,35 @@ describe('PEX Manager', () => {
     attachPexListener(mockEngine);
     expect(wireHandler).toBeTypeOf('function');
 
-    // Simulate incoming wire with extended ut_pex message
+    const mockExtended = vi.fn();
     let extendedHandler: any = null;
+
     const mockWire = {
+      peerExtensions: { extended: true },
+      extended: mockExtended,
       on: (event: string, cb: any) => {
         if (event === 'extended') extendedHandler = cb;
       }
     };
 
     wireHandler(mockWire);
+
+    // Verify ut_pex was advertised in extension handshake (ID 0)
+    expect(mockExtended).toHaveBeenCalledWith(0, { m: { ut_pex: 1 } });
     expect(extendedHandler).toBeTypeOf('function');
 
-    // Send valid ut_pex message
-    const pexPayload = {
+    // Simulate remote peer sending extension handshake giving ut_pex ID = 2
+    const remoteHandshake = bencode.encode({
+      m: { ut_pex: 2 }
+    });
+    extendedHandler(0, remoteHandshake);
+
+    // Now simulate remote peer sending ut_pex message on channel 2
+    const pexPayload = bencode.encode({
       added: Buffer.from([192, 168, 1, 50, 0x1a, 0xe1])
-    };
-    extendedHandler('ut_pex', pexPayload);
+    });
+    extendedHandler(2, pexPayload);
+
     expect(mockConnect).toHaveBeenCalledWith('192.168.1.50:6881');
   });
 });

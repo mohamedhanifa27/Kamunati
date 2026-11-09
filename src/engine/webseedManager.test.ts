@@ -13,33 +13,28 @@ describe('WebSeed Manager', () => {
     expect(parseWebSeedUrl(magnet)).toBeNull();
   });
 
+  it('rejects internal and loopback IP addresses for SSRF prevention', () => {
+    expect(parseWebSeedUrl('magnet:?xt=urn:btih:1234567890abcdef1234567890abcdef12345678&ws=http%3A%2F%2F127.0.0.1%3A8080%2Fsecret')).toBeNull();
+    expect(parseWebSeedUrl('magnet:?xt=urn:btih:1234567890abcdef1234567890abcdef12345678&ws=http%3A%2F%2Flocalhost%3A3000%2Fapi')).toBeNull();
+    expect(parseWebSeedUrl('magnet:?xt=urn:btih:1234567890abcdef1234567890abcdef12345678&ws=http%3A%2F%2F169.254.169.254%2Flatest')).toBeNull();
+    expect(parseWebSeedUrl('magnet:?xt=urn:btih:1234567890abcdef1234567890abcdef12345678&ws=http%3A%2F%2F192.168.1.1%2Frouter')).toBeNull();
+    expect(parseWebSeedUrl('magnet:?xt=urn:btih:1234567890abcdef1234567890abcdef12345678&ws=http%3A%2F%2F10.0.0.5%2Fdata')).toBeNull();
+  });
+
   it('identifies stalled swarm when seeders < 3 and speed < 50 KB/s', () => {
     expect(isSwarmStalled({ activeSeeders: 1, downloadSpeed: 10 * 1024 })).toBe(true);
     expect(isSwarmStalled({ activeSeeders: 0, downloadSpeed: 0 })).toBe(true);
     expect(isSwarmStalled({ activeSeeders: 10, downloadSpeed: 500 * 1024 })).toBe(false);
   });
 
-  it('proxies HTTP range request headers and pipes response stream', async () => {
+  it('proxies HTTP range request headers, includes CORS, and pipes response stream', async () => {
     const mockHeaders = { range: 'bytes=0-1024' };
-    const mockRawRes = {
-      statusCode: 206,
-      headers: {
-        'content-range': 'bytes 0-1024/2048',
-        'content-length': '1025',
-        'content-type': 'video/mp4'
-      },
-      body: {
-        pipe: vi.fn()
-      }
-    };
-
     const mockReply = {
       status: vi.fn().mockReturnThis(),
       headers: vi.fn().mockReturnThis(),
       send: vi.fn()
     };
 
-    // Mock global.fetch
     const originalFetch = global.fetch;
     global.fetch = vi.fn().mockResolvedValue({
       status: 206,
@@ -48,14 +43,15 @@ describe('WebSeed Manager', () => {
         'content-length': '1025',
         'content-type': 'video/mp4'
       }),
-      body: {
-        getReader: vi.fn()
-      }
+      body: 'mock-body-stream'
     } as any);
 
     try {
       await proxyWebSeedStream('https://storage.example.com/movie.mp4', mockHeaders, mockReply);
       expect(mockReply.status).toHaveBeenCalledWith(206);
+      expect(mockReply.headers).toHaveBeenCalledWith(expect.objectContaining({
+        'Access-Control-Allow-Origin': '*'
+      }));
     } finally {
       global.fetch = originalFetch;
     }

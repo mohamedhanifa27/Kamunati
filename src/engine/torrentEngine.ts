@@ -3,12 +3,12 @@ import torrentStream from 'torrent-stream';
 import { EngineInstance, MediaFile, SwarmStats, TorrentMetadata } from '../types/torrent';
 import { getSharedDht } from './dhtManager';
 import { getSortedTrackers } from './trackerManager';
-import { createSwarmConfig } from './swarmOptimizer';
+import { createSwarmConfig, prioritizeWiresByBitfield } from './swarmOptimizer';
 import { attachPexListener } from './pexManager';
 
 const engines = new Map<string, EngineInstance>();
 const pendingEngines = new Map<string, Promise<EngineInstance>>();
-const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+const IDLE_TIMEOUT_MS = 20 * 60 * 1000; // 20 minutes (exceeds 15m seeding grace period)
 
 export function getActiveEngineHashes(): string[] {
   const active = new Set<string>();
@@ -209,6 +209,8 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
         const fileOffset = (typeof targetFile.offset === 'number') ? targetFile.offset : 0;
         const fileStartPiece = Math.floor(fileOffset / pieceLength);
         const fileEndPiece = Math.min(Math.floor((fileOffset + targetFile.length - 1) / pieceLength), totalPieces - 1);
+
+        prioritizeWiresByBitfield(engine, fileStartPiece);
 
         // 1. Immediate piece(s) at start of file marked critical so initial playback starts immediately
         const immediateHead = Math.min(fileStartPiece + 1, fileEndPiece);

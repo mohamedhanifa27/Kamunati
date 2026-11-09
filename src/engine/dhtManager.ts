@@ -32,22 +32,62 @@ export async function initSharedDht(opts?: { port?: number; cachePath?: string }
     bootstrap: DEFAULT_BOOTSTRAP_NODES
   });
 
+  if (typeof dht.setMaxListeners === 'function') {
+    dht.setMaxListeners(100);
+  }
+
   // Prevent unhandled error crashes
   dht.on('error', (err: any) => {
     console.warn(`[DHT] Error: ${err.message}`);
   });
 
-  // Bind to socket first before sending any pings or queries
-  await new Promise<void>((resolve) => {
-    dht.listen(targetPort, () => {
-      try {
-        const addr = dht.address();
-        currentPort = addr && typeof addr.port === 'number' ? addr.port : targetPort;
-      } catch {
-        currentPort = targetPort;
+  // Bind to socket with EADDRINUSE fallback to port 0
+  await new Promise<void>((resolve, reject) => {
+    let resolved = false;
+
+    const onError = (err: any) => {
+      if (resolved) return;
+      if (err && err.code === 'EADDRINUSE') {
+        console.warn(`[DHT] Port ${targetPort} in use, falling back to ephemeral port 0`);
+        try {
+          dht.listen(0, () => {
+            resolved = true;
+            try {
+              const addr = dht.address();
+              currentPort = addr && typeof addr.port === 'number' ? addr.port : 0;
+            } catch {
+              currentPort = 0;
+            }
+            resolve();
+          });
+        } catch (retryErr) {
+          resolved = true;
+          reject(retryErr);
+        }
+      } else {
+        resolved = true;
+        reject(err);
       }
-      resolve();
-    });
+    };
+
+    dht.once('error', onError);
+
+    try {
+      dht.listen(targetPort, () => {
+        if (resolved) return;
+        resolved = true;
+        dht.removeListener('error', onError);
+        try {
+          const addr = dht.address();
+          currentPort = addr && typeof addr.port === 'number' ? addr.port : targetPort;
+        } catch {
+          currentPort = targetPort;
+        }
+        resolve();
+      });
+    } catch (listenErr) {
+      onError(listenErr);
+    }
   });
 
   // Load cached routing nodes from disk after socket is bound
@@ -65,6 +105,12 @@ export async function initSharedDht(opts?: { port?: number; cachePath?: string }
     }
   } catch (err: any) {
     console.warn(`[DHT] Warning: Could not read DHT cache at ${cachePath}: ${err.message}`);
+    // Discard corrupted cache file so subsequent startups start fresh
+    try {
+      if (fs.existsSync(cachePath)) {
+        fs.unlinkSync(cachePath);
+      }
+    } catch {}
   }
 
   sharedDhtInstance = dht;
