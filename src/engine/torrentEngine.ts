@@ -3,6 +3,7 @@ import torrentStream from 'torrent-stream';
 import { EngineInstance, MediaFile, SwarmStats, TorrentMetadata } from '../types/torrent';
 import { getSharedDht } from './dhtManager';
 import { getSortedTrackers } from './trackerManager';
+import { createSwarmConfig } from './swarmOptimizer';
 
 const engines = new Map<string, EngineInstance>();
 const pendingEngines = new Map<string, Promise<EngineInstance>>();
@@ -17,6 +18,11 @@ export function getActiveEngineHashes(): string[] {
     active.add(key.toLowerCase());
   }
   return Array.from(active);
+}
+
+export function getExistingEngine(infoHash: string): EngineInstance | null {
+  if (!infoHash) return null;
+  return engines.get(infoHash.toLowerCase()) || null;
 }
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.hevc', '.h265', '.h264', '.webm', '.avi', '.ts', '.m4v', '.mov'];
@@ -132,8 +138,7 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
 
     return new Promise<EngineInstance>((resolve, reject) => {
       const engine = torrentStream(torrentInput, {
-      connections: 100,
-      uploads: 10,
+      ...createSwarmConfig(),
       tmp: './tmp',
       dht: getSharedDht() || true,
       verify: false,

@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
-import { getEngine } from '../engine/torrentEngine';
+import { getEngine, getExistingEngine } from '../engine/torrentEngine';
+import { scheduleSeedingGracePeriod, cancelSeedingGracePeriod } from '../engine/swarmOptimizer';
 import { needsTranscoding, streamTranscoded } from '../engine/transcoder';
 import { probeStream, getCachedProbe } from '../engine/ffprobe';
 import { findTorrentExternalSubtitles, convertSubtitleToWebVTT } from '../engine/subtitles';
@@ -13,6 +14,7 @@ export const activeStreamsByHash = new Map<string, number>();
 export function incrementActiveStream(infoHash: string) {
   if (!infoHash) return;
   const key = infoHash.toLowerCase();
+  cancelSeedingGracePeriod(key);
   activeStreamsByHash.set(key, (activeStreamsByHash.get(key) || 0) + 1);
 }
 
@@ -22,6 +24,10 @@ export function decrementActiveStream(infoHash: string) {
   const current = activeStreamsByHash.get(key) || 0;
   if (current <= 1) {
     activeStreamsByHash.delete(key);
+    const existing = getExistingEngine(key);
+    if (existing) {
+      scheduleSeedingGracePeriod(key, existing);
+    }
   } else {
     activeStreamsByHash.set(key, current - 1);
   }
