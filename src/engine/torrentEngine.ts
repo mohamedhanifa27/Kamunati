@@ -4,6 +4,7 @@ import { EngineInstance, MediaFile, SwarmStats, TorrentMetadata } from '../types
 import { getSharedDht } from './dhtManager';
 import { getSortedTrackers } from './trackerManager';
 import { createSwarmConfig } from './swarmOptimizer';
+import { attachPexListener } from './pexManager';
 
 const engines = new Map<string, EngineInstance>();
 const pendingEngines = new Map<string, Promise<EngineInstance>>();
@@ -166,6 +167,7 @@ export async function getEngine(infoHashOrMagnet: string): Promise<EngineInstanc
 
     engine.on('ready', () => {
       clearTimeout(fetchTimeout);
+      attachPexListener(engine);
 
       // [RECTIFICATION:TORRENT_AVAILABILITY_AND_LOCAL_CACHE]
       // Cache resolved .torrent file into data/torrents for instant zero-latency future streaming
