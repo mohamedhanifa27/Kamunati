@@ -16,6 +16,9 @@ export async function POST(req: Request) {
     }
 
     const numTmdbId = parseInt(tmdbId, 10);
+    if (isNaN(numTmdbId) || numTmdbId <= 0) {
+      return NextResponse.json({ error: 'Valid numeric tmdbId is required' }, { status: 400 });
+    }
     const mediaType: 'MOVIE' | 'SERIES' = type === 'SERIES' ? 'SERIES' : 'MOVIE';
 
     // 1. Check for collision with existing media record

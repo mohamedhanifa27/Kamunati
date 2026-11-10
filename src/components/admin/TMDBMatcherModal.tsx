@@ -91,7 +91,7 @@ export default function TMDBMatcherModal() {
     setIsScanning(true);
     setScanProgress(0);
     const chunkSize = 4;
-    const allResults: EvaluatedItem[] = [];
+    const processedIds = new Set<string>();
 
     for (let i = 0; i < items.length; i += chunkSize) {
       const chunk = items.slice(i, i + chunkSize);
@@ -103,8 +103,12 @@ export default function TMDBMatcherModal() {
         });
         if (res.ok) {
           const data = await res.json();
-          allResults.push(...(data.results || []));
-          setEvaluatedItems([...allResults]);
+          const incoming: EvaluatedItem[] = data.results || [];
+          setEvaluatedItems(prev => {
+            const existingIds = new Set(prev.map(p => p.mediaId));
+            const fresh = incoming.filter(f => !existingIds.has(f.mediaId) && !processedIds.has(f.mediaId));
+            return [...prev, ...fresh];
+          });
         }
       } catch (err) {
         console.error('Chunk evaluation error:', err);
@@ -553,47 +557,77 @@ export default function TMDBMatcherModal() {
                               </button>
                             </div>
 
+                            {/* Collision Warning Banner */}
+                            {item.existingCollision && (
+                              <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                                <div className="flex items-center gap-2 text-amber-300">
+                                  <AlertCircle size={15} className="shrink-0 text-amber-400" />
+                                  <span>
+                                    Matches existing catalog entry: <strong>{item.existingCollision.title}</strong>
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={() => {
+                                    const targetTmdb = item.evaluation.bestMatch?.id || parseInt(meta.manualId, 10);
+                                    if (targetTmdb) handleApplyMatch(item.mediaId, targetTmdb, item.detectedType, true);
+                                  }}
+                                  disabled={isProcessing}
+                                  className="bg-amber-500 hover:bg-amber-400 text-black px-3.5 py-1.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95 shrink-0"
+                                >
+                                  <GitMerge size={13} />
+                                  <span>Merge Torrents & Delete Duplicate</span>
+                                </button>
+                              </div>
+                            )}
+
                             {/* Candidates List / Selection Cards */}
                             {item.evaluation.candidates.length > 0 ? (
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2">
-                                {item.evaluation.candidates.slice(0, 6).map(cand => (
-                                  <div
-                                    key={cand.id}
-                                    className="bg-black/30 border border-white/5 hover:border-white/20 rounded-xl p-3 flex flex-col justify-between space-y-2 transition-all"
-                                  >
-                                    <div className="flex gap-2.5">
-                                      {cand.posterPath ? (
-                                        <img
-                                          src={cand.posterPath}
-                                          alt={cand.title}
-                                          className="w-10 h-14 object-cover rounded-lg border border-white/10 shrink-0"
-                                        />
-                                      ) : (
-                                        <div className="w-10 h-14 bg-white/5 rounded-lg border border-white/10 flex items-center justify-center text-white/30 shrink-0">
-                                          <Film size={14} />
-                                        </div>
-                                      )}
-                                      <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-white truncate">{cand.title}</p>
-                                        <p className="text-[11px] text-white/40">
-                                          {cand.releaseDate?.substring(0, 4) || 'Unknown Year'}
-                                        </p>
-                                        <span className="text-[10px] text-amber-400 font-mono font-medium">
-                                          {cand.score}% match
-                                        </span>
-                                      </div>
-                                    </div>
-
-                                    <button
-                                      onClick={() => handleApplyMatch(item.mediaId, cand.id, item.detectedType, false)}
-                                      disabled={isProcessing}
-                                      className="w-full bg-white/10 hover:bg-emerald-500 hover:text-black text-white/90 text-xs py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1"
+                                {item.evaluation.candidates.slice(0, 6).map(cand => {
+                                  const isCollision = item.existingCollision && item.existingCollision.id !== item.mediaId;
+                                  return (
+                                    <div
+                                      key={cand.id}
+                                      className="bg-black/30 border border-white/5 hover:border-white/20 rounded-xl p-3 flex flex-col justify-between space-y-2 transition-all"
                                     >
-                                      <CheckCircle2 size={12} />
-                                      <span>Select & Apply</span>
-                                    </button>
-                                  </div>
-                                ))}
+                                      <div className="flex gap-2.5">
+                                        {cand.posterPath ? (
+                                          <img
+                                            src={cand.posterPath}
+                                            alt={cand.title}
+                                            className="w-10 h-14 object-cover rounded-lg border border-white/10 shrink-0"
+                                          />
+                                        ) : (
+                                          <div className="w-10 h-14 bg-white/5 rounded-lg border border-white/10 flex items-center justify-center text-white/30 shrink-0">
+                                            <Film size={14} />
+                                          </div>
+                                        )}
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-semibold text-white truncate">{cand.title}</p>
+                                          <p className="text-[11px] text-white/40">
+                                            {cand.releaseDate?.substring(0, 4) || 'Unknown Year'}
+                                          </p>
+                                          <span className="text-[10px] text-amber-400 font-mono font-medium">
+                                            {cand.score}% match
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      <button
+                                        onClick={() => handleApplyMatch(item.mediaId, cand.id, item.detectedType, !!isCollision)}
+                                        disabled={isProcessing}
+                                        className={`w-full text-xs py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1 ${
+                                          isCollision 
+                                            ? 'bg-amber-500 hover:bg-amber-400 text-black font-semibold'
+                                            : 'bg-white/10 hover:bg-emerald-500 hover:text-black text-white/90'
+                                        }`}
+                                      >
+                                        {isCollision ? <GitMerge size={12} /> : <CheckCircle2 size={12} />}
+                                        <span>{isCollision ? 'Merge with Existing' : 'Select & Apply'}</span>
+                                      </button>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             ) : (
                               <div className="py-4 text-center text-xs text-white/40">

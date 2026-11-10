@@ -25,6 +25,18 @@ describe('cleanMediaTitle', () => {
     expect(res.detectedType).toBe('SERIES');
   });
 
+  it('detects standard SxxExx series torrent naming formats', () => {
+    const res = cleanMediaTitle('Severance.S01E01.1080p.WEB-DL');
+    expect(res.cleanedTitle).toBe('Severance');
+    expect(res.detectedType).toBe('SERIES');
+  });
+
+  it('correctly extracts release year for titles containing numbers', () => {
+    const res = cleanMediaTitle('Blade.Runner.2049.2017.1080p.BluRay');
+    expect(res.cleanedTitle).toBe('Blade Runner 2049');
+    expect(res.extractedYear).toBe(2017);
+  });
+
   it('extracts year in parentheses without mangling title', () => {
     const res = cleanMediaTitle('Interstellar (2014)');
     expect(res.cleanedTitle).toBe('Interstellar');

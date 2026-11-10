@@ -8,9 +8,16 @@ const prisma = new PrismaClient();
 
 const TMDB_BASE = 'https://api.tmdb.org/3';
 const TMDB_IMAGE = 'https://image.tmdb.org/t/p';
-const API_KEY = process.env.TMDB_API_KEY || '2dca580c2a14b55200e784d157207b4d';
 
 export async function POST(req: Request) {
+  const apiKey = process.env.TMDB_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: 'TMDB_API_KEY environment variable is not configured' },
+      { status: 503 }
+    );
+  }
+
   try {
     const body = await req.json();
     const items = body.items || [];
@@ -30,7 +37,7 @@ export async function POST(req: Request) {
 
         try {
           const tmdbRes = await fetch(
-            `${TMDB_BASE}${endpoint}?api_key=${API_KEY}&query=${encodeURIComponent(cleanedTitle)}&include_adult=false`,
+            `${TMDB_BASE}${endpoint}?api_key=${apiKey}&query=${encodeURIComponent(cleanedTitle)}&include_adult=false`,
             { next: { revalidate: 3600 } }
           );
 

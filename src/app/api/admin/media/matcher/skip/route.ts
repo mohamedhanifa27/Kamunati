@@ -25,7 +25,10 @@ export async function POST(req: Request) {
     let existingMeta: Record<string, any> = {};
     if (media.sourceRef) {
       try {
-        existingMeta = JSON.parse(media.sourceRef);
+        const parsed = JSON.parse(media.sourceRef);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          existingMeta = parsed;
+        }
       } catch {
         existingMeta = {};
       }

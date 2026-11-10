@@ -22,6 +22,7 @@ import { POST as postEvaluate } from './evaluate/route';
 describe('Matcher Scan & Evaluate APIs', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.TMDB_API_KEY = 'test_tmdb_key_123';
   });
 
   describe('GET /unlinked', () => {
