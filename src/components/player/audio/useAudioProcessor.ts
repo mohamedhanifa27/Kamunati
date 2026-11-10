@@ -130,15 +130,33 @@ export function useAudioProcessor({ videoRef }: AudioProcessorOptions) {
       splitterNodeRef.current = splitter;
       mergerNodeRef.current = merger;
 
-      source.connect(splitter);
-      splitter.connect(merger, 0, 0); // L -> L
-      splitter.connect(merger, 1, 1); // R -> R
-
       // 2. Preamp Gain Node
       const preamp = ctx.createGain();
       preamp.gain.value = Math.pow(10, preampGain / 20);
       preampGainNodeRef.current = preamp;
-      merger.connect(preamp);
+
+      if (stereoMode !== 'stereo') {
+        source.connect(splitter);
+        if (stereoMode === 'left') {
+          splitter.connect(merger, 0, 0);
+          splitter.connect(merger, 0, 1);
+        } else if (stereoMode === 'right') {
+          splitter.connect(merger, 1, 0);
+          splitter.connect(merger, 1, 1);
+        } else if (stereoMode === 'reverse') {
+          splitter.connect(merger, 0, 1);
+          splitter.connect(merger, 1, 0);
+        } else if (stereoMode === 'mono') {
+          splitter.connect(merger, 0, 0);
+          splitter.connect(merger, 1, 0);
+          splitter.connect(merger, 0, 1);
+          splitter.connect(merger, 1, 1);
+        }
+        merger.connect(preamp);
+      } else {
+        // Native downmixing from source into preamp preserves all channels (including center dialogue)
+        source.connect(preamp);
+      }
 
       // 3. 10-Band Graphic Equalizer (VLC 10-Band EQ)
       const filters: BiquadFilterNode[] = [];
@@ -277,36 +295,53 @@ export function useAudioProcessor({ videoRef }: AudioProcessorOptions) {
 
   // Update Stereo Modes
   useEffect(() => {
+    const source = sourceNodeRef.current;
+    const preamp = preampGainNodeRef.current;
     const splitter = splitterNodeRef.current;
     const merger = mergerNodeRef.current;
-    if (!splitter || !merger) return;
+    if (!source || !preamp || !splitter || !merger) return;
 
     try {
+      source.disconnect();
       splitter.disconnect();
-      if (stereoMode === 'left') {
-        splitter.connect(merger, 0, 0); // L -> L
-        splitter.connect(merger, 0, 1); // L -> R
-      } else if (stereoMode === 'right') {
-        splitter.connect(merger, 1, 0); // R -> L
-        splitter.connect(merger, 1, 1); // R -> R
-      } else if (stereoMode === 'reverse') {
-        splitter.connect(merger, 0, 1); // L -> R
-        splitter.connect(merger, 1, 0); // R -> L
-      } else if (stereoMode === 'mono') {
-        // Average L and R
-        splitter.connect(merger, 0, 0);
-        splitter.connect(merger, 1, 0);
-        splitter.connect(merger, 0, 1);
-        splitter.connect(merger, 1, 1);
+      merger.disconnect();
+
+      if (stereoMode === 'stereo') {
+        source.connect(preamp);
       } else {
-        // Normal Stereo
-        splitter.connect(merger, 0, 0);
-        splitter.connect(merger, 1, 1);
+        source.connect(splitter);
+        if (stereoMode === 'left') {
+          splitter.connect(merger, 0, 0); // L -> L
+          splitter.connect(merger, 0, 1); // L -> R
+        } else if (stereoMode === 'right') {
+          splitter.connect(merger, 1, 0); // R -> L
+          splitter.connect(merger, 1, 1); // R -> R
+        } else if (stereoMode === 'reverse') {
+          splitter.connect(merger, 0, 1); // L -> R
+          splitter.connect(merger, 1, 0); // R -> L
+        } else if (stereoMode === 'mono') {
+          // Average L and R
+          splitter.connect(merger, 0, 0);
+          splitter.connect(merger, 1, 0);
+          splitter.connect(merger, 0, 1);
+          splitter.connect(merger, 1, 1);
+        }
+        merger.connect(preamp);
       }
     } catch (e) {
       console.warn('[useAudioProcessor] Stereo mode reconfiguration error:', e);
+      try { source.connect(preamp); } catch {}
     }
   }, [stereoMode]);
+
+  const resumeContext = useCallback(() => {
+    if (!audioCtxRef.current) {
+      initAudioChain();
+    }
+    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+  }, [initAudioChain]);
 
   const adjustAudioDelay = useCallback((deltaMs: number) => {
     setAudioDelayMs(prev => Math.min(3000, Math.max(-3000, prev + deltaMs)));
@@ -365,6 +400,7 @@ export function useAudioProcessor({ videoRef }: AudioProcessorOptions) {
     setBandGain,
     applyEqPreset,
     resetEq,
-    initAudioChain
+    initAudioChain,
+    resumeContext
   };
 }

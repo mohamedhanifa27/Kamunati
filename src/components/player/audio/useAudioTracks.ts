@@ -229,10 +229,10 @@ export function useAudioTracks({
     }
 
     const video = videoRef.current;
-    const currentTime = video ? video.currentTime : 0;
     const shouldPlay = video ? !video.paused : true;
 
     let newUrl = activeSrc;
+    let actualTime = video ? video.currentTime : 0;
     if (newUrl.includes('/api/v1/stream/')) {
       const [base, query] = newUrl.split('?');
       const params = new URLSearchParams(query || '');
@@ -242,12 +242,15 @@ export function useAudioTracks({
         targetBase = `${base}/play`;
       }
 
+      const existingStart = parseInt(params.get('start') || '0', 10);
+      actualTime = existingStart + (video ? video.currentTime : 0);
+
       params.set('audio', trackIndex.toString());
-      params.set('start', Math.floor(currentTime).toString());
+      params.set('start', Math.floor(actualTime).toString());
       newUrl = `${targetBase}?${params.toString()}`;
     }
 
-    onSwitchSrc(newUrl, currentTime, shouldPlay);
+    onSwitchSrc(newUrl, actualTime, shouldPlay);
   }, [selectedTrackIndex, audioTracks, activeSrc, videoRef, onSwitchSrc, onTrackChange]);
 
   const currentAudioTrack = useMemo(() => {

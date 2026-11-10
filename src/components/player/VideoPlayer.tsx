@@ -300,7 +300,8 @@ export default function VideoPlayer({
     setBandGain,
     applyEqPreset,
     resetEq,
-    initAudioChain
+    initAudioChain,
+    resumeContext
   } = useAudioProcessor({ videoRef });
 
   // [RECTIFICATION:VLC_PLAYER_FUNCTIONALITIES]
@@ -391,7 +392,7 @@ export default function VideoPlayer({
   useEffect(() => {
     const fIdx = activeFileIndex !== undefined ? activeFileIndex : (curTorrent?.fileIndex || 0);
     
-    // Delay probe call slightly so initial bandwidth is 100% focused on video playback startup
+    // Quick probe fetch so audio tracks, subtitles, and metadata are immediately selectable
     const timer = setTimeout(() => {
       fetch(`/api/v1/stream/${activeHash}/probe?fileIndex=${fIdx}`)
         .then(async (r) => {
@@ -410,7 +411,7 @@ export default function VideoPlayer({
           }
         })
         .catch(() => {});
-    }, 1500);
+    }, 300);
 
     return () => clearTimeout(timer);
   }, [activeHash, curTorrent, activeFileIndex]);
@@ -783,6 +784,7 @@ export default function VideoPlayer({
   // Replay from beginning if media has finished
   const togglePlay = () => {
     setMenuOpen(false);
+    resumeContext();
     const v = videoRef.current;
     if (!v) return;
 
@@ -1829,6 +1831,7 @@ export default function VideoPlayer({
         ref={videoRef} 
         id="v" 
         src={activeSrc} 
+        crossOrigin="anonymous"
         playsInline 
         onClick={togglePlay}
         style={videoFilters.combinedVideoStyle}
@@ -2478,27 +2481,25 @@ export default function VideoPlayer({
             <button
               className="btn-audio-pill"
               aria-label={`Audio: ${currentAudioTrack?.vlcName || 'Audio'}`}
-              title={`Audio Track: ${currentAudioTrack?.vlcName || 'Audio'} (Press B to cycle)`}
+              title={`Audio Track: ${currentAudioTrack?.vlcName || 'Audio'} (Click to choose audio track, Press B to cycle)`}
               onClick={(e) => {
                 e.stopPropagation();
-                if (audioTracks.length > 1) {
-                  const curIdx = audioTracks.findIndex(t => t.streamIndex === selectedTrackIndex);
-                  const nextIdx = (curIdx + 1) % audioTracks.length;
-                  const nextTrack = audioTracks[nextIdx];
-                  selectAudioTrack(nextTrack.streamIndex);
-                  showOsd(`Audio: ${nextTrack.vlcName}`);
-                } else {
-                  setActiveTab('audio');
-                  setMenuOpen(true);
-                }
+                setActiveTab('audio');
+                setMenuOpen(prev => (menuOpen && activeTab === 'audio') ? false : true);
+                wake();
               }}
             >
               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-purple-400">
                 <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
               </svg>
-              <span className="hidden sm:inline text-[11px] font-semibold tracking-wide truncate max-w-[90px]">
+              <span className="hidden sm:inline text-[11px] font-semibold tracking-wide truncate max-w-[110px]">
                 {currentAudioTrack ? currentAudioTrack.vlcName : 'Audio'}
               </span>
+              {audioTracks.length > 1 && (
+                <span className="text-[10px] bg-purple-500/30 text-purple-200 px-1.5 py-0.5 rounded font-mono font-bold">
+                  {audioTracks.length}
+                </span>
+              )}
             </button>
 
             {/* Subtitles Button */}
