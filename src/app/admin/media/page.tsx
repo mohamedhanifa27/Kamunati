@@ -4,6 +4,7 @@ import { Link } from 'next-view-transitions';
 import { Film, Edit3, Plus, Trash2, Globe, EyeOff, Library } from 'lucide-react';
 import { deleteMedia } from './actions';
 import MergeDuplicatesModal from '@/components/admin/MergeDuplicatesModal';
+import TMDBMatcherModal from '@/components/admin/TMDBMatcherModal';
 import { getHeroBannerConfig } from '@/lib/heroBannerConfig';
 import HeroPinButton from '@/components/admin/HeroPinButton';
 
@@ -28,6 +29,7 @@ export default async function MediaLibraryPage() {
           <p className="text-white/40 text-sm mt-1">Manage all uploaded movies, collections, TV shows, and anime.</p>
         </div>
         <div className="flex items-center gap-3">
+          <TMDBMatcherModal />
           <MergeDuplicatesModal />
           <Link 
             href="/admin/media/new" 
