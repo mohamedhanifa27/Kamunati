@@ -2,19 +2,71 @@ import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
+import { parseAllowedUserIds, isSenderAuthorized, isGroupChat } from './botSecurity';
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-const token = process.env.TELEGRAM_BOT_TOKEN || '8634739456:AAG3MSWvj2tQs0LtytQKm3ZLgn2uVwVZLN4';
+const token = process.env.TELEGRAM_BOT_TOKEN;
+if (!token) {
+  console.error('[TelegramBot] FATAL: TELEGRAM_BOT_TOKEN is not defined in environment variables or .env file.');
+  console.error('[TelegramBot] Please configure TELEGRAM_BOT_TOKEN and ADMIN_TELEGRAM_IDS before starting the bot.');
+  process.exit(1);
+}
+
+const rawAdminIds = process.env.ADMIN_TELEGRAM_IDS || process.env.TELEGRAM_ALLOWED_USER_IDS || '';
+const authConfig = {
+  allowedUserIds: parseAllowedUserIds(rawAdminIds),
+  allowedChannelId: process.env.TELEGRAM_CHANNEL_ID ? Number(process.env.TELEGRAM_CHANNEL_ID) : null,
+};
+
 const prisma = new PrismaClient();
 const mediaGroups = new Map<string, string>();
-const magnetSessions = new Map<string, string>();
-const tmdbCache = new Map<string, any>();
+const magnetSessions = new Map<string, { magnetUri: string; createdAt: number }>();
+const tmdbCache = new Map<string, { value: any; createdAt: number }>();
+
+// Eviction constants
+const MAGNET_SESSION_TTL_MS = 30 * 60 * 1000;  // 30 minutes
+const TMDB_CACHE_TTL_MS = 60 * 60 * 1000;      // 1 hour
+const MAX_TMDB_CACHE_SIZE = 500;
+const MAX_MAGNET_SESSIONS = 200;
 
 // Ensure data/torrents directory exists for caching .torrent files
 const torrentDir = path.join(__dirname, '../data/torrents');
 if (!fs.existsSync(torrentDir)) {
   fs.mkdirSync(torrentDir, { recursive: true });
+}
+
+/** Evict oldest entries from a Map when it exceeds maxSize */
+function evictIfNeeded<K, V extends { createdAt: number }>(map: Map<K, V>, maxSize: number) {
+  if (map.size < maxSize) return;
+  const now = Date.now();
+  for (const [key, entry] of map) {
+    if (now - entry.createdAt > TMDB_CACHE_TTL_MS || map.size >= maxSize) {
+      map.delete(key);
+    }
+    if (map.size < maxSize * 0.75) break;
+  }
+}
+
+/** Generate a cryptographically secure short session ID */
+function generateSessionId(): string {
+  return crypto.randomBytes(8).toString('hex');
+}
+
+/** Validate infoHash is a valid hex string (defense-in-depth) */
+function isValidInfoHash(hash: string): boolean {
+  return /^[a-f0-9]{40,64}$/i.test(hash);
+}
+
+/** Sweep expired magnet sessions */
+function sweepMagnetSessions() {
+  const now = Date.now();
+  for (const [key, session] of magnetSessions) {
+    if (now - session.createdAt > MAGNET_SESSION_TTL_MS) {
+      magnetSessions.delete(key);
+    }
+  }
 }
 
 function cleanTorrentName(name: string): string {
@@ -29,8 +81,9 @@ async function searchTMDB(query: string): Promise<any> {
   if (!apiKey || !query) return null;
 
   const normalized = query.toLowerCase().trim();
-  if (tmdbCache.has(normalized)) {
-    return tmdbCache.get(normalized);
+  const cached = tmdbCache.get(normalized);
+  if (cached && Date.now() - cached.createdAt < TMDB_CACHE_TTL_MS) {
+    return cached.value;
   }
 
   try {
@@ -44,14 +97,15 @@ async function searchTMDB(query: string): Promise<any> {
     const data = await response.json();
     if (data.results && data.results.length > 0) {
       const match = data.results.find((r: any) => r.media_type !== 'person') || data.results[0];
-      tmdbCache.set(normalized, match);
+      evictIfNeeded(tmdbCache, MAX_TMDB_CACHE_SIZE);
+      tmdbCache.set(normalized, { value: match, createdAt: Date.now() });
       return match;
     }
   } catch (err) {
     console.warn(`TMDB lookup timed out or failed for "${query}":`, err);
   }
 
-  tmdbCache.set(normalized, null);
+  tmdbCache.set(normalized, { value: null, createdAt: Date.now() });
   return null;
 }
 
@@ -119,6 +173,9 @@ async function processParsedTorrent(
   // Save the .torrent file on disk so the streaming server and metadata parser can access it directly
   if (buffer) {
     try {
+      if (!isValidInfoHash(infoHash)) {
+        throw new Error('Invalid infoHash format');
+      }
       const filePath = path.join(torrentDir, `${infoHash}.torrent`);
       fs.writeFileSync(filePath, buffer);
     } catch (e) {
@@ -360,38 +417,56 @@ interface UpdateTask {
 const taskQueue: UpdateTask[] = [];
 let isProcessingQueue = false;
 
+const warnedUnauthorizedUsers = new Set<number>();
+
 async function processQueue() {
   if (isProcessingQueue) return;
   isProcessingQueue = true;
 
   while (taskQueue.length > 0) {
     const { update } = taskQueue.shift()!;
+    let handled = false;
     try {
-      await handleSingleUpdate(update);
+      handled = (await handleSingleUpdate(update)) ?? false;
     } catch (err: any) {
       console.error('Error handling update in queue:', err);
     }
-    // Rate limit guard: wait 400ms between processing jobs to stay well within
-    // Telegram's single-chat rate limit (1 msg/sec) and avoid SQLite lock contention
-    await new Promise(r => setTimeout(r, 400));
+    // Rate limit guard: only delay if an authorized action occurred, preventing queue-starvation attacks
+    if (handled) {
+      await new Promise(r => setTimeout(r, 400));
+    }
   }
 
   isProcessingQueue = false;
 }
 
-async function handleSingleUpdate(update: any) {
+async function handleSingleUpdate(update: any): Promise<boolean> {
   if (update.callback_query) {
     const cb = update.callback_query;
-    const chatId = cb.message.chat.id;
+    const senderId = cb.from?.id;
+    const chatId = cb.message?.chat?.id;
+
+    if (!isSenderAuthorized(authConfig, senderId, chatId, false)) {
+      console.warn(`[TelegramBot Security] Unauthorized callback query from user ID ${senderId}`);
+      await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ callback_query_id: cb.id, text: '⛔ Unauthorized.', show_alert: true })
+      }).catch(() => {});
+      return false;
+    }
+
     const dataStr = cb.data;
 
     if (dataStr.startsWith('get_torrent_') || dataStr.startsWith('add_media_')) {
       const shortId = dataStr.split('_')[2];
-      const magnetUri = magnetSessions.get(shortId);
-      if (!magnetUri) {
+      const session = magnetSessions.get(shortId);
+      if (!session) {
         await sendMessage(chatId, '❌ Session expired or invalid magnet link.');
-        return;
+        return true;
       }
+      const magnetUri = session.magnetUri;
+      magnetSessions.delete(shortId);
 
       await sendMessage(chatId, '⏳ Processing magnet link...');
       const parseTorrent = require('parse-torrent');
@@ -399,18 +474,48 @@ async function handleSingleUpdate(update: any) {
         const parsed = parseTorrent(magnetUri);
         await processParsedTorrent(parsed, (parsed.name || 'download') + '.torrent', chatId.toString());
       } catch (e: any) {
-        await sendMessage(chatId, '❌ Error parsing magnet link: ' + e.message);
+        await sendMessage(chatId, '❌ Failed to parse magnet link.');
       }
-      return;
+      return true;
     }
   }
 
   const msg = update.message || update.channel_post;
-  if (!msg) return;
-  const chatId = msg.chat.id;
+  if (!msg) return false;
 
-  if (msg.text && msg.text.trim().startsWith('/attach ') && msg.text.includes('magnet:?')) {
-    const parts = msg.text.trim().split(' ');
+  const isChannelPost = !!update.channel_post;
+  const senderId = msg.from?.id;
+  const chatId = msg.chat.id;
+  const chatType = msg.chat.type;
+
+  // 1. Guard against unauthorized groups / supergroups
+  if (isGroupChat(chatType)) {
+    console.warn(`[TelegramBot Security] Bot received message in unauthorized group chat ${chatId}. Leaving chat...`);
+    await fetch(`https://api.telegram.org/bot${token}/leaveChat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId })
+    }).catch(() => {});
+    return false;
+  }
+
+  // 2. Enforce admin allowlist
+  if (!isSenderAuthorized(authConfig, senderId, chatId, isChannelPost)) {
+    console.warn(`[TelegramBot Security] Blocked unauthorized message from sender: ${senderId}, chat: ${chatId}`);
+    if (chatType === 'private' && senderId && !warnedUnauthorizedUsers.has(senderId)) {
+      warnedUnauthorizedUsers.add(senderId);
+      await sendMessage(
+        chatId,
+        `⛔ Access Denied: You are not authorized to use this bot.\n\nYour Telegram User ID is: ${senderId}\nAdd this ID to ADMIN_TELEGRAM_IDS in your .env file to grant access.`
+      );
+    }
+    return false;
+  }
+
+  const textContent = (msg.text || msg.caption || '').trim();
+
+  if (textContent.startsWith('/attach ') && textContent.includes('magnet:?')) {
+    const parts = textContent.split(' ');
     const mediaId = parts[1];
     const magnetUri = parts.slice(2).join(' ').trim();
 
@@ -420,14 +525,17 @@ async function handleSingleUpdate(update: any) {
       const parsed = parseTorrent(magnetUri);
       await processParsedTorrent(parsed, (parsed.name || 'download') + '.torrent', chatId.toString(), undefined, mediaId);
     } catch (e: any) {
-      await sendMessage(chatId, '❌ Error parsing magnet link: ' + e.message);
+      await sendMessage(chatId, '❌ Failed to parse magnet link.');
     }
-    return;
+    return true;
   }
 
-  if (msg.text && msg.text.trim().startsWith('magnet:?')) {
-    const shortId = Math.random().toString(36).substring(2, 10);
-    magnetSessions.set(shortId, msg.text.trim());
+  const magnetMatch = textContent.match(/magnet:\?[^\s"'<>]+/i);
+  if (magnetMatch) {
+    const magnetUri = magnetMatch[0];
+    const shortId = generateSessionId();
+    sweepMagnetSessions();
+    magnetSessions.set(shortId, { magnetUri, createdAt: Date.now() });
 
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
@@ -445,7 +553,7 @@ async function handleSingleUpdate(update: any) {
         }
       })
     });
-    return;
+    return true;
   }
 
   if (msg.text === '/start') {
@@ -453,7 +561,7 @@ async function handleSingleUpdate(update: any) {
       chatId,
       '🎬 Welcome to Kamunati Bot!\n\nSend or forward .torrent files here. When sending multiple files, they will be processed smoothly in queue.\n\nCommands:\n/status - View queue status\n/search <title> - Find media IDs\n/attach <id> - Attach next file to an existing media\n/delete <id> - Delete a title'
     );
-    return;
+    return true;
   }
 
   if (msg.text === '/status') {
@@ -462,7 +570,7 @@ async function handleSingleUpdate(update: any) {
       chatId,
       `📊 Bot Status:\nQueue remaining: ${remaining} file(s)\nWorker active: ${isProcessingQueue ? 'Yes' : 'Idle'}`
     );
-    return;
+    return true;
   }
 
   if (msg.text?.startsWith('/search ')) {
@@ -482,7 +590,7 @@ async function handleSingleUpdate(update: any) {
         `Found ${matches.length} matches:\n\n${list}\n\nTo attach a torrent to a title, send:\n/attach <ID>\nTo delete, send:\n/delete <ID>`
       );
     }
-    return;
+    return true;
   }
 
   if (msg.text?.startsWith('/delete ')) {
@@ -493,41 +601,69 @@ async function handleSingleUpdate(update: any) {
     } catch (e) {
       await sendMessage(chatId, `❌ Failed to delete. Make sure you provided a valid exact ID from /search.`);
     }
-    return;
+    return true;
   }
 
-  if (msg.document && msg.document.file_name?.endsWith('.torrent')) {
-    const queuePos = taskQueue.length + 1;
-    const queueMsg = queuePos > 1 ? ` (Position in queue: ${queuePos})` : '';
-    await sendMessage(chatId, `⏳ Ingesting: ${msg.document.file_name}${queueMsg}`);
+  if (msg.document) {
+    if (msg.document.file_name?.endsWith('.torrent')) {
+      const queuePos = taskQueue.length + 1;
+      const queueMsg = queuePos > 1 ? ` (Position in queue: ${queuePos})` : '';
+      await sendMessage(chatId, `⏳ Ingesting: ${msg.document.file_name}${queueMsg}`);
 
-    try {
-      const fileLink = await getFileLink(msg.document.file_id);
-      if (!fileLink) throw new Error('Could not retrieve file link from Telegram (rate limit or timeout)');
+      try {
+        const fileLink = await getFileLink(msg.document.file_id);
+        if (!fileLink) throw new Error('Could not retrieve file link from Telegram (rate limit or timeout)');
 
-      const response = await fetch(fileLink);
-      const buffer = Buffer.from(await response.arrayBuffer());
+        const response = await fetch(fileLink);
+        const buffer = Buffer.from(await response.arrayBuffer());
 
-      let forcedId;
-      if (msg.caption && msg.caption.startsWith('/attach ')) {
-        forcedId = msg.caption.split(' ')[1];
+        let forcedId;
+        const caption = msg.caption || '';
+        if (caption.startsWith('/attach ')) {
+          forcedId = caption.split(' ')[1];
+        }
+
+        const parseTorrent = require('parse-torrent');
+        const parsed = await parseTorrent(buffer);
+        await processParsedTorrent(
+          parsed,
+          msg.document.file_name,
+          chatId.toString(),
+          msg.media_group_id,
+          forcedId,
+          buffer
+        );
+      } catch (err: any) {
+        console.error(`Error processing torrent ${msg.document.file_name}:`, err);
+        await sendMessage(chatId, `❌ Error processing "${msg.document.file_name}". Please check the file and try again.`);
       }
-
-      const parseTorrent = require('parse-torrent');
-      const parsed = await parseTorrent(buffer);
-      await processParsedTorrent(
-        parsed,
-        msg.document.file_name,
-        chatId.toString(),
-        msg.media_group_id,
-        forcedId,
-        buffer
+      return true;
+    } else {
+      await sendMessage(
+        chatId,
+        `⚠️ Unsupported file "${msg.document.file_name}". Please send or forward a valid .torrent file or magnet link.`
       );
-    } catch (err: any) {
-      console.error(`Error processing torrent ${msg.document.file_name}:`, err);
-      await sendMessage(chatId, `❌ Error processing "${msg.document.file_name}": ${err.message}`);
+      return true;
     }
   }
+
+  if (msg.video || msg.photo || msg.audio) {
+    await sendMessage(
+      chatId,
+      'ℹ️ Direct media files (videos/photos) cannot be streamed directly. Please send or forward a `.torrent` file or magnet link.'
+    );
+    return true;
+  }
+
+  if (textContent && !textContent.startsWith('/')) {
+    await sendMessage(
+      chatId,
+      'ℹ️ I could not find a .torrent file or magnet link in your message.\n\nPlease send or forward:\n• A `.torrent` file\n• A `magnet:?xt=...` link\n\nSend /start to view available commands.'
+    );
+    return true;
+  }
+
+  return false;
 }
 
 let offset = 0;
@@ -549,6 +685,13 @@ async function poll() {
       }
       // Start processing the queue sequentially
       processQueue();
+    } else if (!data.ok) {
+      if (data.error_code === 409 && data.description?.includes('webhook')) {
+        console.warn('[TelegramBot Security] Rogue webhook conflict detected. Deleting webhook & dropping pending spam...');
+        await fetch(`https://api.telegram.org/bot${token}/deleteWebhook?drop_pending_updates=true`);
+      } else {
+        console.warn(`[Telegram Polling Warning] ${data.error_code}: ${data.description}`);
+      }
     }
   } catch (err: any) {
     if (err.name !== 'AbortError') {
@@ -559,5 +702,34 @@ async function poll() {
   setTimeout(poll, 1000);
 }
 
-console.log('Kamunati Telegram Sync Bot started with Sequential Queue. Listening for torrents...');
-poll();
+async function initBot() {
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  console.log('🚀 Kamunati Telegram Sync Bot Initializing');
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+
+  if (authConfig.allowedUserIds.size === 0) {
+    console.warn('⚠️  [SECURITY WARNING] No ADMIN_TELEGRAM_IDS configured in .env!');
+    console.warn('⚠️  All incoming user messages will be rejected until configured.');
+  } else {
+    console.log(`🔒 Security Active: ${authConfig.allowedUserIds.size} authorized admin user ID(s) configured.`);
+  }
+
+  if (authConfig.allowedChannelId) {
+    console.log(`🔒 Channel Ingestion: Whitelisted channel ID ${authConfig.allowedChannelId}`);
+  }
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/deleteWebhook?drop_pending_updates=true`);
+    const data = await res.json();
+    if (data.ok) {
+      console.log('🧹 Webhook cleared & pending updates flushed.');
+    }
+  } catch (err: any) {
+    console.warn('[TelegramBot] Could not reset webhook on startup:', err.message);
+  }
+
+  console.log('🎧 Telegram Bot is actively listening for torrents and commands...');
+  poll();
+}
+
+initBot();
