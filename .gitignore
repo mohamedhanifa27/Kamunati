@@ -41,6 +41,9 @@ dev.db-journal
 # temporary torrent streaming cache
 tmp/
 
+# local runtime torrent metadata cache
+data/torrents/
+
 # IDE & Assistant metadata
 .cursor/
 .roo/

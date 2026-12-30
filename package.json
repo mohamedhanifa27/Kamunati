@@ -17,7 +17,7 @@
     "dev": "concurrently \"npm run dev:engine\" \"npm run dev:ui\" \"npm run telegram-bot\"",
     "telegram-bot": "ts-node telegram/bot.ts",
     "ralph": "node scripts/ralph/ralph.js",
-    "clean:cache": "ts-node scripts/clean-cache.ts",
+    "clean:cache": "ts-node scripts/maintenance/clean-cache.ts",
     "build": "npm run build:engine && npm run build:ui"
   },
   "dependencies": {
